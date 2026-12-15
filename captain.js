@@ -104,12 +104,12 @@
     var r = await sb.from('drivers').select('id').eq('id', user.id).maybeSingle();
     if (r.data) return true;
     var m = user.user_metadata || {};
-    if (m.role !== 'driver') return false;
+    if (m.role !== 'driver') { window.lastErr = 'role=' + m.role; return false; }
     var ins = await sb.from('drivers').insert({
       id: user.id, first_name: m.first_name, last_name: m.last_name,
       phone: m.phone, car_type: m.car_type, plate: m.plate
     });
-    return !ins.error;
+    window.lastErr = ins.error ? ins.error.message : null; return !ins.error;
   }
 
   async function uploadDoc(uid, key, id) {
@@ -167,7 +167,7 @@
     if (!u) return login();
     var ok = await ensureProfile(u);
     if (!ok) {
-      msgScreen('حساب غير مسجل ككابتن', 'هذا الحساب مش مسجل ككابتن.', '#fff');
+      msgScreen('حساب غير مسجل ككابتن', 'هذا الحساب مش مسجل ككابتن.<br><small>' + (window.lastErr || '') + '</small>', '#fff');
       return;
     }
     var d = (await sb.from('drivers').select('*').eq('id', u.id).single()).data;
