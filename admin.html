@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة الأدمن</title>
+<style>
+body{font-family:sans-serif;background:#151515;color:#fff;margin:0;padding:16px}
+input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #f80;background:#222;color:#fff;font-size:16px}
+.card{border:1px solid #444;border-radius:12px;padding:12px;margin:12px 0}
+.ok{background:#1b6b2f;border:0}.no{background:#8b2020;border:0}
+a{color:#fa3;display:inline-block;margin:6px 0 6px 14px}
+</style>
+</head>
+<body>
+<h2>لوحة الأدمن</h2>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var sb = supabase.createClient('https://lwlnavdeagdosnmbjiyr.supabase.co', 'sb_publishable_ypeV9zEHKCUhDEq2_EmLqA_qVZxtlRY');
+var app = document.getElementById('app');
+function el(tag, text, cls) {
+  var e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  app.appendChild(e);
+  return e;
+}
+function login(note) {
+  app.innerHTML = '';
+  var em = el('input'); em.type = 'email'; em.placeholder = 'الإيميل';
+  var pw = el('input'); pw.type = 'password'; pw.placeholder = 'كلمة السر';
+  var btn = el('button', 'دخول');
+  var msg = el('p', note || '');
+  btn.onclick = async function () {
+    var r = await sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value });
+    if (r.error) msg.textContent = r.error.message;
+    else list();
+  };
+}
+async function list() {
+  var a = await sb.rpc('is_admin');
+  if (a.error || !a.data) {
+    await sb.auth.signOut();
+    return login(a.error ? a.error.message : 'هذا الحساب مش أدمن');
+  }
+  var r = await sb.from('drivers').select('*');
+  app.innerHTML = '';
+  el('button', 'تحديث').onclick = list;
+  el('button', 'تسجيل الخروج').onclick = async function () { await sb.auth.signOut(); login(); };
+  if (r.error) return el('p', r.error.message);
+  var rank = function (d) { return d.approval === 'approved' ? 1 : d.approval === 'rejected' ? 2 : 0; };
+  r.data.sort(function (x, y) { return rank(x) - rank(y); });
+  if (!r.data.length) el('p', 'ما في كباتن مسجلين');
+  for (var d of r.data) await card(d);
+}
+async function card(d) {
+  var box = el('div', '', 'card');
+  function add(tag, text, cls) { var e = el(tag, text, cls); box.appendChild(e); return e; }
+  add('h3', ((d.first_name || d.name || '') + ' ' + (d.last_name || '')).trim());
+  add('div', 'الهاتف: ' + (d.phone || '-'));
+  add('div', 'السيارة: ' + (d.car_type || '-') + ' | ' + (d.plate || '-'));
+  add('div', 'الحالة: ' + (d.approval === 'approved' ? 'مقبول ✅' : d.approval === 'rejected' ? 'مرفوض ❌' : 'بانتظار المراجعة ⏳'));
+  var docs = [['الهوية', d.id_url], ['الرخصة', d.license_url], ['السيارة', d.vehicle_url]];
+  for (var doc of docs) {
+    if (!doc[1]) { add('div', doc[0] + ': ما انرفعت'); continue; }
+    var s = await sb.storage.from('captain-docs').createSignedUrl(doc[1], 3600);
+    if (s.error) { add('div', doc[0] + ': ' + s.error.message); continue; }
+    var link = add('a', 'عرض ' + doc[0]);
+    link.href = s.data.signedUrl;
+    link.target = '_blank';
+  }
+  function action(label, value, cls) {
+    add('button', label, cls).onclick = async function () {
+      if (!confirm(label + '؟')) return;
+      var u = await sb.from('drivers').update({ approval: value }).eq('id', d.id).select();
+      if (u.error || !u.data.length) return alert(u.error ? u.error.message : 'ما تعدّل إشي، افحص الصلاحيات');
+      list();
+    };
+  }
+  action('موافقة', 'approved', 'ok');
+  action('رفض', 'rejected', 'no');
+}
+sb.auth.getSession().then(function (r) { r.data.session ? list() : login(); });
+</script>
+</body>
+</html>
