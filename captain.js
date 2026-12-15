@@ -112,22 +112,81 @@
     return !ins.error;
   }
 
+  async function uploadDoc(uid, key, id) {
+    var f = $(id).files[0];
+    var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+    var path = uid + '/' + key + '_' + Date.now() + '.' + ext;
+    var r = await sb.storage.from('captain-docs').upload(path, f);
+    if (r.error) throw r.error;
+    return path;
+  }
+
+  function docsForm(u, note) {
+    view('وثّق حسابك',
+      (note || '') +
+      '<p style="text-align:center">ارفع صور واضحة للأوراق التالية</p>' +
+      '<label>صورة الهوية</label><input type="file" id="f1" accept="image/*">' +
+      '<label>صورة الرخصة</label><input type="file" id="f2" accept="image/*">' +
+      '<label>صورة ترخيص السيارة</label><input type="file" id="f3" accept="image/*">' +
+      '<p id="msg" style="text-align:center"></p>' +
+      '<button class="p" id="send">إرسال للمراجعة</button>' +
+      '<button id="lo">تسجيل الخروج</button>');
+    $('lo').onclick = function () { sb.auth.signOut(); };
+    $('send').onclick = async function () {
+      if (!$('f1').files[0] || !$('f2').files[0] || !$('f3').files[0]) {
+        $('msg').textContent = 'لازم ترفع الصور الثلاث';
+        return;
+      }
+      $('send').disabled = true;
+      $('msg').textContent = 'جاري الرفع...';
+      try {
+        var p1 = await uploadDoc(u.id, 'id', 'f1');
+        var p2 = await uploadDoc(u.id, 'license', 'f2');
+        var p3 = await uploadDoc(u.id, 'vehicle', 'f3');
+        var up = await sb.from('drivers').update({
+          id_url: p1, license_url: p2, vehicle_url: p3
+        }).eq('id', u.id);
+        if (up.error) throw up.error;
+        home();
+      } catch (e) {
+        $('send').disabled = false;
+        $('msg').textContent = 'صار خطأ: ' + (e.message || e);
+      }
+    };
+  }
+
+  function msgScreen(title, text, color) {
+    view(title,
+      '<p style="text-align:center;line-height:1.8;color:' + color + '">' + text + '</p>' +
+      '<button id="lo">تسجيل الخروج</button>');
+    $('lo').onclick = function () { sb.auth.signOut(); };
+  }
+
   async function home() {
     var u = (await sb.auth.getUser()).data.user;
     if (!u) return login();
     var ok = await ensureProfile(u);
     if (!ok) {
-      view('حساب غير مسجّل كابتن',
-        '<p style="text-align:center">هذا الحساب مش مسجّل ككابتن.</p><button class="p" id="lo">تسجيل الخروج</button>');
-      $('lo').onclick = function () { sb.auth.signOut(); };
+      msgScreen('حساب غير مسجل ككابتن', 'هذا الحساب مش مسجل ككابتن.', '#fff');
       return;
     }
     var d = (await sb.from('drivers').select('*').eq('id', u.id).single()).data;
-    view('أهلاً ' + d.first_name + ' 🚖',
-      '<p style="text-align:center;line-height:1.8">' + d.car_type + '<br>' + d.plate + '</p>'
-      + '<p style="text-align:center;color:#080">تم تسجيلك ككابتن ✔</p>'
-      + '<button id="lo">تسجيل الخروج</button>');
-    $('lo').onclick = function () { sb.auth.signOut(); };
+    var nm = d.first_name || d.name || '';
+    if (d.approval === 'approved') {
+      view('أهلاً ' + nm + ' 🚕',
+        '<p style="text-align:center;line-height:1.8">' + (d.car_type || '') + '<br>' + (d.plate || '') + '</p>' +
+        '<p style="text-align:center;color:#4c4">حسابك مفعّل ✓</p>' +
+        '<button id="lo">تسجيل الخروج</button>');
+      $('lo').onclick = function () { sb.auth.signOut(); };
+    } else if (d.approval === 'suspended') {
+      msgScreen('الحساب موقوف', 'تم إيقاف حسابك. تواصل مع الإدارة.', '#f66');
+    } else if (!d.id_url || !d.license_url || !d.vehicle_url) {
+      docsForm(u, '');
+    } else if (d.approval === 'rejected') {
+      docsForm(u, '<p style="text-align:center;color:#f66">تم رفض طلبك: ' + (d.reject_reason || '') + '<br>ارفع الأوراق من جديد.</p>');
+    } else {
+      msgScreen('طلبك قيد المراجعة ⏳', 'استلمنا أوراقك وبنراجعها. رح تقدر تشتغل بعد موافقة الإدارة.', '#fff');
+    }
   }
 
   sb.auth.onAuthStateChange(function (ev, session) {
