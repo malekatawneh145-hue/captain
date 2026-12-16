@@ -1,0 +1,230 @@
+/* captain-menu.js : القائمة الجانبية (الثلاث شحطات) لتطبيق الكابتن
+   بتشتغل لحالها: بتضيف الزر والقائمة والصفحات، وبتستخدم window._sb (Supabase) */
+(function () {
+  if (window.__cm) return; window.__cm = 1;
+  var PHONE = '+962781972621';
+  var uid = null, cap = {}, bal = 0;
+
+  var css = '' +
+  '#cm{--drawer:#15171c;--ink:#f4f6fa;--icon:#7f8aa3;--btn:#383b42;--line:#262a33;--accent:#f5b800;font-family:"Cairo",system-ui,Tahoma,sans-serif;direction:rtl;color:var(--ink)}' +
+  '#cm *{box-sizing:border-box}' +
+  '#cm .fab{position:fixed;top:68px;right:14px;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#1b1e24;display:none;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;z-index:9000}' +
+  '#cm .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:9010}' +
+  '#cm.open .scrim{opacity:1;pointer-events:auto}' +
+  '#cm .drawer{position:fixed;top:0;bottom:0;right:0;width:78%;max-width:360px;background:var(--drawer);z-index:9020;display:flex;flex-direction:column;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(100%);transition:transform .28s ease}' +
+  '#cm.open .drawer{transform:none}' +
+  '#cm .head{display:flex;align-items:center;gap:14px;margin-bottom:26px}' +
+  '#cm .avatar{width:62px;height:62px;border-radius:50%;background:#2a2f3a;overflow:hidden;flex:none;display:grid;place-items:center}' +
+  '#cm .avatar img{width:100%;height:100%;object-fit:cover}' +
+  '#cm .name{font-size:19px;font-weight:700;line-height:1.3}' +
+  '#cm nav{display:flex;flex-direction:column;overflow-y:auto;flex:1}' +
+  '#cm .item{display:flex;align-items:center;gap:16px;padding:14px 4px;background:none;border:0;color:var(--ink);font:inherit;font-size:18px;font-weight:600;text-align:right;cursor:pointer;width:100%;border-radius:10px}' +
+  '#cm .item svg{width:26px;height:26px;flex:none;stroke:var(--icon);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
+  '#cm .item .bal{margin-inline-start:auto;font-size:15px;color:var(--accent)}' +
+  '#cm .logout{margin-top:14px;border:0;background:var(--btn);color:var(--ink);font:inherit;font-size:17px;font-weight:600;padding:14px;border-radius:14px;cursor:pointer;width:100%}' +
+  '#cm .sheet{position:fixed;left:0;right:0;bottom:0;background:var(--drawer);z-index:9040;border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s ease}' +
+  '#cm .sheet.show{transform:none}' +
+  '#cm .sheet h2{margin:0 0 14px;font-size:18px}' +
+  '#cm .act{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;margin-top:10px;border-radius:14px;font:inherit;font-weight:700;font-size:17px;text-decoration:none;color:#fff;border:0;cursor:pointer}' +
+  '#cm .wa{background:#1fa855}#cm .call{background:#2f6fe0}#cm .gold{background:var(--accent);color:#111}' +
+  '#cm .toast{position:fixed;left:50%;top:80px;transform:translate(-50%,-20px);background:var(--drawer);color:var(--ink);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:.25s;z-index:9060;pointer-events:none;white-space:nowrap}' +
+  '#cm .toast.show{opacity:1;transform:translate(-50%,0)}' +
+  '#cm .pn{position:fixed;inset:0;background:var(--drawer);z-index:9030;display:none;flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 18px}' +
+  '#cm .pn.show{display:flex}' +
+  '#cm .pn .bar{display:flex;align-items:center;gap:12px;margin-bottom:16px}' +
+  '#cm .pn .bar h2{margin:0;font-size:20px}' +
+  '#cm .back{background:var(--btn);color:var(--ink);border:0;border-radius:12px;padding:8px 14px;font:inherit;cursor:pointer}' +
+  '#cm .pb{overflow-y:auto;flex:1}' +
+  '#cm label{display:block;margin:12px 0 6px;font-size:14px;color:var(--icon)}' +
+  '#cm input[type=text],#cm input[type=email],#cm input[type=tel]{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#1d2027;color:var(--ink);font:inherit;font-size:16px}' +
+  '#cm .card{background:#1d2027;border-radius:14px;padding:14px;margin-bottom:10px}' +
+  '#cm .row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}' +
+  '#cm .big{font-size:38px;font-weight:700;color:var(--accent);margin:6px 0 14px}' +
+  '#cm .mut{color:var(--icon);font-size:14px}' +
+  '@media (prefers-reduced-motion:reduce){#cm .drawer,#cm .sheet,#cm .scrim,#cm .toast{transition:none}}';
+
+  var icons = {
+    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    trips:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    docs:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+    invite:'<path d="M3 12l9-9h8v8l-9 9z"/><circle cx="15.5" cy="8.5" r="1.2"/>',
+    settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+    profit:'<circle cx="12" cy="9" r="3.5"/><path d="M12 7.5v3M3 17h4l4 2h5l5-3"/>',
+    wallet:'<path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M4 7l12-3v3M16 13h4"/>',
+    support:'<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 15c2 2 5 2 7 0"/>',
+    bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>'
+  };
+  var items = [
+    ['user','الملف الشخصي','profile'], ['trips','الرحلات السابقة','trips'], ['docs','المستندات','docs'],
+    ['invite','رمز الدعوة','invite'], ['settings','الإعدادات','settings'], ['profit','الأرباح','profit'],
+    ['wallet','المحفظة','wallet'], ['support','خدمة العملاء','support'], ['bell','الإشعارات','notifications']
+  ];
+  var userSvg = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7f8aa3" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
+
+  function sb() { return window._sb; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function money(n) { return (Math.round(Number(n || 0) * 100) / 100).toFixed(2); }
+
+  function start() {
+    var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    var f = document.createElement('link'); f.rel = 'stylesheet';
+    f.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap'; document.head.appendChild(f);
+
+    var root = document.createElement('div'); root.id = 'cm';
+    root.innerHTML =
+      '<button class="fab" aria-label="فتح القائمة"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
+      '<div class="scrim"></div>' +
+      '<aside class="drawer"><div class="head"><div class="avatar"></div><div class="name"></div></div>' +
+      '<nav></nav><button class="logout">تسجيل خروج</button></aside>' +
+      '<div class="pn"><div class="bar"><button class="back">رجوع</button><h2></h2></div><div class="pb"></div></div>' +
+      '<div class="sheet"><h2>خدمة العملاء</h2>' +
+      '<a class="act wa" target="_blank" rel="noopener" href="https://wa.me/' + PHONE.replace(/\D/g, '') + '">واتساب  ' + PHONE + '</a>' +
+      '<a class="act call" href="tel:' + PHONE + '">اتصال  ' + PHONE + '</a></div>' +
+      '<div class="toast"></div>';
+    document.body.appendChild(root);
+
+    var $ = function (s) { return root.querySelector(s); };
+    var fab = $('.fab'), sheet = $('.sheet'), pn = $('.pn'), pb = $('.pb'), toastEl = $('.toast');
+
+    $('nav').innerHTML = items.map(function (it) {
+      return '<button class="item" data-go="' + it[2] + '"><svg viewBox="0 0 24 24">' + icons[it[0]] + '</svg><span>' + it[1] + '</span>' +
+        (it[2] === 'wallet' ? '<span class="bal"></span>' : '') + '</button>';
+    }).join('');
+
+    function say(t) { toastEl.textContent = t; toastEl.classList.add('show'); setTimeout(function () { toastEl.classList.remove('show'); }, 2000); }
+    function setOpen(v) { root.classList.toggle('open', v); if (!v) sheet.classList.remove('show'); }
+
+    function paint() {
+      $('.name').textContent = cap.full_name || 'الكابتن';
+      $('.avatar').innerHTML = cap.avatar_url ? '<img alt="" src="' + esc(cap.avatar_url) + '">' : userSvg;
+      var b = root.querySelector('.bal'); if (b) b.textContent = money(bal) + ' د.أ';
+    }
+
+    async function load() {
+      try {
+        var u = (await sb().auth.getUser()).data.user; if (!u) return; uid = u.id;
+        var r = await sb().from('captains').select('*').eq('id', uid).maybeSingle();
+        if (!r.data) { await sb().from('captains').insert({ id: uid, email: u.email }); r = await sb().from('captains').select('*').eq('id', uid).maybeSingle(); }
+        cap = r.data || {}; cap.email = cap.email || u.email;
+        var w = await sb().from('wallet_balance').select('balance').eq('captain_id', uid).maybeSingle();
+        bal = w.data ? w.data.balance : 0;
+      } catch (e) {}
+      paint();
+    }
+
+    function openPanel(title, html) { pn.querySelector('h2').textContent = title; pb.innerHTML = html; pn.classList.add('show'); setOpen(false); }
+
+    async function upload(bucket, path, file) {
+      var r = await sb().storage.from(bucket).upload(path, file, { upsert: true, contentType: file.type });
+      if (r.error) throw r.error; return path;
+    }
+
+    var pages = {
+      profile: function () {
+        openPanel('الملف الشخصي',
+          '<div style="text-align:center"><div class="avatar" style="width:96px;height:96px;margin:0 auto">' + (cap.avatar_url ? '<img src="' + esc(cap.avatar_url) + '">' : userSvg) + '</div>' +
+          '<label class="mut" style="text-align:center">تغيير الصورة</label><input type="file" accept="image/*" id="cmAv"></div>' +
+          '<label>الاسم</label><input type="text" id="cmN" value="' + esc(cap.full_name) + '">' +
+          '<label>رقم الهاتف</label><input type="tel" id="cmP" value="' + esc(cap.phone) + '">' +
+          '<label>الإيميل</label><input type="email" id="cmE" value="' + esc(cap.email) + '">' +
+          '<button class="act gold" id="cmSave">حفظ</button>');
+        $('#cmSave').onclick = async function () {
+          try {
+            var up = { full_name: $('#cmN').value.trim(), phone: $('#cmP').value.trim(), email: $('#cmE').value.trim() };
+            var fl = $('#cmAv').files[0];
+            if (fl) { await upload('avatars', uid + '/avatar.jpg', fl); up.avatar_url = sb().storage.from('avatars').getPublicUrl(uid + '/avatar.jpg').data.publicUrl + '?t=' + Date.now(); }
+            var r = await sb().from('captains').update(up).eq('id', uid); if (r.error) throw r.error;
+            Object.assign(cap, up); paint(); say('تم الحفظ');
+          } catch (e) { say('خطأ: ' + (e.message || e)); }
+        };
+      },
+      docs: async function () {
+        openPanel('المستندات', '<div class="mut">جاري التحميل...</div>');
+        var r = await sb().from('captain_documents').select('type,status').eq('captain_id', uid);
+        var st = {}; (r.data || []).forEach(function (d) { st[d.type] = d.status; });
+        var lab = { pending: 'قيد المراجعة', approved: 'مقبولة', rejected: 'مرفوضة' };
+        pb.innerHTML = [['license', 'رخصة الكابتن'], ['vehicle', 'رخصة المركبة']].map(function (d) {
+          return '<div class="card"><b>' + d[1] + '</b><div class="mut" style="margin:6px 0">' + (st[d[0]] ? lab[st[d[0]]] : 'لم تُرفع بعد') + '</div>' +
+            '<input type="file" accept="image/*" data-t="' + d[0] + '"></div>';
+        }).join('');
+        pb.querySelectorAll('input[type=file]').forEach(function (inp) {
+          inp.onchange = async function () {
+            try {
+              var t = inp.getAttribute('data-t'), p = uid + '/' + t + '.jpg';
+              await upload('documents', p, inp.files[0]);
+              var x = await sb().from('captain_documents').upsert({ captain_id: uid, type: t, image_path: p, status: 'pending' }, { onConflict: 'captain_id,type' });
+              if (x.error) throw x.error; say('تم رفع المستند'); pages.docs();
+            } catch (e) { say('خطأ: ' + (e.message || e)); }
+          };
+        });
+      },
+      invite: function () {
+        var code = cap.invite_code || '------';
+        openPanel('رمز الدعوة',
+          '<div class="card" style="text-align:center"><div class="mut">رمزك</div><div class="big" style="letter-spacing:4px">' + esc(code) + '</div>' +
+          '<button class="act wa" id="cmSh">مشاركة الرمز</button></div>' +
+          '<div class="card"><label style="margin-top:0">عندك رمز دعوة من كابتن؟</label><input type="text" id="cmC" placeholder="أدخل الرمز">' +
+          '<button class="act gold" id="cmAp">تفعيل</button></div>');
+        $('#cmSh').onclick = function () {
+          var t = 'سجّل كابتن أو زبون في يلا توصيلة برمز الدعوة: ' + code;
+          if (navigator.share) navigator.share({ text: t }); else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+        };
+        $('#cmAp').onclick = async function () {
+          var r = await sb().rpc('apply_invite_code', { code: $('#cmC').value.trim() });
+          var m = { ok: 'تم! أضيف الرصيد لمحفظتك', invalid_code: 'الرمز غير صحيح', own_code: 'هذا رمزك أنت', already_used: 'استخدمت رمز دعوة من قبل' };
+          say(r.error ? 'خطأ: ' + r.error.message : (m[r.data] || r.data)); load();
+        };
+      },
+      wallet: async function () {
+        openPanel('المحفظة', '<div class="mut">جاري التحميل...</div>');
+        await load();
+        var r = await sb().from('wallet_transactions').select('amount,type,note,created_at').eq('captain_id', uid).order('created_at', { ascending: false }).limit(30);
+        var tl = { topup: 'شحن رصيد', trip_fee: 'خصم رحلة', referral_bonus: 'مكافأة دعوة' };
+        pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + ' د.أ</div>' +
+          ((r.data || []).map(function (t) {
+            return '<div class="row"><span>' + (tl[t.type] || t.type) + '<div class="mut">' + new Date(t.created_at).toLocaleDateString('ar-JO') + '</div></span><b style="color:' + (t.amount < 0 ? '#ff6b6b' : '#4cd47a') + '">' + money(t.amount) + '</b></div>';
+          }).join('') || '<div class="mut">ما في عمليات بعد</div>');
+      },
+      notifications: async function () {
+        openPanel('الإشعارات', '<div class="mut">جاري التحميل...</div>');
+        var r = await sb().from('notifications').select('*').order('created_at', { ascending: false }).limit(40);
+        pb.innerHTML = (r.data || []).map(function (n) {
+          return '<div class="card"><b>' + esc(n.title) + '</b><div style="margin-top:4px">' + esc(n.body) + '</div><div class="mut" style="margin-top:6px">' + new Date(n.created_at).toLocaleString('ar-JO') + '</div></div>';
+        }).join('') || '<div class="mut">ما في إشعارات</div>';
+        sb().from('notifications').update({ is_read: true }).eq('captain_id', uid).eq('is_read', false);
+      },
+      trips: function () { openPanel('الرحلات السابقة', '<div class="mut">قريباً</div>'); },
+      profit: function () { openPanel('الأرباح', '<div class="mut">قريباً</div>'); },
+      settings: function () { openPanel('الإعدادات', '<div class="mut">قريباً</div>'); }
+    };
+
+    fab.onclick = function () { setOpen(!root.classList.contains('open')); load(); };
+    $('.scrim').onclick = function () { setOpen(false); };
+    $('.back').onclick = function () { pn.classList.remove('show'); };
+    $('nav').onclick = function (e) {
+      var b = e.target.closest('.item'); if (!b) return;
+      var go = b.getAttribute('data-go');
+      if (go === 'support') { sheet.classList.add('show'); return; }
+      pages[go]();
+    };
+    $('.logout').onclick = function () {
+      setOpen(false);
+      var old = Array.prototype.find.call(document.querySelectorAll('button'), function (b) { return !root.contains(b) && b.textContent.indexOf('تسجيل الخروج') > -1; });
+      if (old) old.click(); else sb().auth.signOut().then(function () { location.reload(); });
+    };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+
+    // الزر بيظهر بس لما الكابتن يكون مسجل دخول
+    function gate(s) { fab.style.display = s ? 'grid' : 'none'; if (!s) { setOpen(false); pn.classList.remove('show'); } else load(); }
+    sb().auth.getSession().then(function (r) { gate(r.data && r.data.session); });
+    sb().auth.onAuthStateChange(function (_e, s) { gate(s); });
+  }
+
+  var tries = 0;
+  (function wait() {
+    if (window._sb && document.body) return start();
+    if (++tries < 100) setTimeout(wait, 100);
+  })();
+})();
+
+
