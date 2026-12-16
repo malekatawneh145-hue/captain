@@ -25,16 +25,21 @@ body #app button.p{background:#ff8800;color:#fff}
 (function(){
 const sw=document.createElement('div');
 sw.id='sw';
-sw.innerHTML='<div id="swk">→</div><span>اسحب لبدء الرحلة</span>';
-const knob=sw.firstChild;
+sw.innerHTML='<div id="swk">→</div><span></span>';
+const knob=sw.firstChild,label=sw.lastChild;
 let btn=null,x0=null,dx=0;
 const max=()=>sw.clientWidth-64;
 
 function sync(){
-  const b=[...document.querySelectorAll('button')].find(e=>e.textContent.includes('بدء الرحلة'));
+  const b=[...document.querySelectorAll('button')].find(e=>/وصلت للزبون|بدء الرحلة|إنهاء الرحلة/.test(e.textContent));
   if(btn&&btn!==b) btn.classList.remove('sw-hide');
   btn=b;
-  if(b){ b.classList.add('sw-hide'); if(b.nextSibling!==sw) b.after(sw); }
+  if(b){
+    b.classList.add('sw-hide');
+    if(b.nextSibling!==sw) b.after(sw);
+    const t='اسحب: '+b.textContent.trim();
+    if(label.textContent!==t) label.textContent=t;
+  }
   const d=(b&&b.style.display!=='none')?'flex':'none';
   if(sw.style.display!==d) sw.style.display=d;
 }
