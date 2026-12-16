@@ -215,7 +215,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 
     // الزر بيظهر بس لما الكابتن يكون مسجل دخول
-    function gate(s) { fab.style.display = s ? 'grid' : 'none'; if (!s) { setOpen(false); pn.classList.remove('show'); } else load(); }
+    function gate(s) { fab.style.display = 'grid'; if (!s) { setOpen(false); pn.classList.remove('show'); } else load(); }
     sb().auth.getSession().then(function (r) { gate(r.data && r.data.session); });
     sb().auth.onAuthStateChange(function (_e, s) { gate(s); });
   }
