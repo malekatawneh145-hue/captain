@@ -1,15 +1,19 @@
 window.niceMap = async function (map, load) {
-  var KEY = 'AIzaSyD7Y2tlvNzdbibCmn3_BfNNXuns6OdrRag';
+  var cdn = 'https://cdn.jsdelivr.net/npm/';
   try {
-    await load('script', { src: 'https://unpkg.com/leaflet.gridlayer.googlemutant@0.14.1/dist/Leaflet.GoogleMutant.js' });
-    await new Promise(function (ok, fail) {
-      window.__gmInit = ok;
-      var s = document.createElement('script');
-      s.src = 'https://maps.googleapis.com/maps/api/js?key=' + KEY + '&language=ar&callback=__gmInit';
-      s.onerror = fail;
-      document.head.appendChild(s);
+    await load('link', { rel: 'stylesheet', href: cdn + 'maplibre-gl@5.24.0/dist/maplibre-gl.css' });
+    await load('script', { src: cdn + 'maplibre-gl@5.24.0/dist/maplibre-gl.js' });
+    await load('script', { src: cdn + '@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js' });
+    maplibregl.setRTLTextPlugin(cdn + '@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', true);
+    var gl = L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/bright' }).addTo(map).getMaplibreMap();
+    map.attributionControl.addAttribution('OpenFreeMap © OpenStreetMap');
+    gl.once('styledata', function () {
+      gl.getStyle().layers.forEach(function (l) {
+        var f = l.layout && l.layout['text-field'];
+        if (f && JSON.stringify(f).indexOf('name') > -1)
+          gl.setLayoutProperty(l.id, 'text-field', ['coalesce', ['get', 'name:ar'], ['get', 'name']]);
+      });
     });
-    L.gridLayer.googleMutant({ type: 'roadmap' }).addTo(map);
   } catch (e) {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
   }
