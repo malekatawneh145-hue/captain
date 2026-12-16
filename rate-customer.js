@@ -1,0 +1,37 @@
+(function(){
+const lib=window.supabase;
+window.supabase=Object.assign({},lib,{createClient:(...a)=>(window._sb=lib.createClient(...a))});
+let cust={name:'زبون',phone:''};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b||!b.textContent.includes('إنهاء الرحلة')) return;
+  const a=document.querySelector('#app a[href^="tel:"]');
+  cust={name:'زبون',phone:a?a.getAttribute('href').slice(4):''};
+  const row=a&&a.closest('div');
+  const n=row&&[...row.children].find(c=>c.tagName!=='A'&&!c.querySelector('a')&&c.textContent.trim());
+  if(n) cust.name=n.textContent.trim();
+},true);
+window.showRate=function(d){
+  let stars=5,blocked=false;
+  const o=document.createElement('div');
+  o.style.cssText='position:fixed;inset:0;z-index:100001;overflow:auto;background:#111;color:#fff;text-align:center;font:18px sans-serif;padding:24px;box-sizing:border-box';
+  o.innerHTML='<h3>تعليقاتك على الخدمة</h3><div style="width:100px;height:100px;border-radius:50%;background:#eee;margin:auto;font-size:60px;line-height:100px">👤</div><h2></h2><div style="font-size:42px;color:#f5b800;direction:ltr"></div><div class="bk" style="display:inline-block;margin:14px;padding:10px 24px;border-radius:30px;background:#ff6a1a">⚠️ حظر العميل</div><div style="display:flex;justify-content:space-around;margin:10px 0"><div>الوقت<br>'+d.min+' دقيقة</div><div>المسافة<br>'+d.km+' كم</div></div><textarea placeholder="ما رأيك في الخدمة المقدمة" style="width:100%;height:80px;box-sizing:border-box;background:transparent;color:#fff;border:0;border-bottom:1px solid #777;font:16px sans-serif"></textarea><div class="sd" style="margin-top:20px;padding:14px;border-radius:30px;background:#eee;color:#000;font-weight:bold">إرسال</div><div class="sk" style="margin-top:16px;color:#aaa">تخطي</div>';
+  o.querySelector('h2').textContent=cust.name;
+  const s=o.querySelector('h2').nextElementSibling;
+  const draw=()=>{[...s.children].forEach((x,i)=>x.textContent=i<stars?'★':'☆');};
+  for(let i=1;i<=5;i++){
+    const x=document.createElement('span');
+    x.onclick=()=>{stars=i;draw();};
+    s.appendChild(x);
+  }
+  draw();
+  const bk=o.querySelector('.bk');
+  bk.onclick=()=>{blocked=!blocked;bk.textContent=blocked?'✓ رح ينحظر':'⚠️ حظر العميل';};
+  o.querySelector('.sk').onclick=()=>o.remove();
+  o.querySelector('.sd').onclick=async()=>{
+    const r=await window._sb.from('captain_ratings').insert({customer_phone:cust.phone,stars:stars,note:o.querySelector('textarea').value,blocked:blocked});
+    if(r.error) alert('ما انحفظ: '+r.error.message); else o.remove();
+  };
+  document.body.appendChild(o);
+};
+})();

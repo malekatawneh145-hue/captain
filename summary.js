@@ -8,7 +8,7 @@ function show(d){
   const o=document.createElement('div');
   o.style.cssText='position:fixed;inset:0;z-index:100000;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:20px sans-serif';
   o.innerHTML='<div>الإجمالي</div><div style="font-size:56px;color:#f5b800">'+d.fare+' د.أ</div><div>المسافة: '+d.km+' كم</div><div>الوقت: '+d.min+' دقيقة</div><div style="margin-top:30px;padding:14px 70px;border-radius:30px;background:#f5b800;color:#000;font-weight:bold">تم</div>';
-  o.lastChild.onclick=()=>o.remove();
+  o.lastChild.onclick=()=>{o.remove();if(window.showRate)showRate(d);};
   document.body.appendChild(o);
 }
 document.addEventListener('click',e=>{
