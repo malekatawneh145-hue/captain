@@ -13,7 +13,7 @@ body #app button{background:transparent;border:1px solid #ff8800;color:#ff8800}
 body #app button.p{background:#ff8800;color:#fff}
 .sw-hide{display:none!important}
 #sw{position:relative;width:100%;height:64px;margin-top:12px;border-radius:32px;background:#f5b800;color:#000;font-weight:bold;font-size:18px;display:none;align-items:center;justify-content:center;user-select:none;direction:rtl}
-#swk{position:absolute;right:4px;top:4px;width:56px;height:56px;border-radius:50%;background:#000;color:#f5b800;display:flex;align-items:center;justify-content:center;font-size:26px;touch-action:none}
+#swk{position:absolute;left:4px;top:4px;width:56px;height:56px;border-radius:50%;background:#000;color:#f5b800;display:flex;align-items:center;justify-content:center;font-size:26px;touch-action:none}
 </style>
 <link rel="manifest" href="manifest.json"></head>
 <body>
@@ -25,7 +25,7 @@ body #app button.p{background:#ff8800;color:#fff}
 (function(){
 const sw=document.createElement('div');
 sw.id='sw';
-sw.innerHTML='<div id="swk">←</div><span>اسحب لبدء الرحلة</span>';
+sw.innerHTML='<div id="swk">→</div><span>اسحب لبدء الرحلة</span>';
 const knob=sw.firstChild;
 let btn=null,x0=null,dx=0;
 const max=()=>sw.clientWidth-64;
@@ -43,8 +43,8 @@ function reset(){ x0=null; knob.style.transition='transform .3s'; knob.style.tra
 knob.onpointerdown=e=>{x0=e.clientX;dx=0;knob.style.transition='';knob.setPointerCapture(e.pointerId);};
 knob.onpointermove=e=>{
   if(x0===null) return;
-  dx=Math.min(max(),Math.max(0,x0-e.clientX));
-  knob.style.transform=`translateX(${-dx}px)`;
+  dx=Math.min(max(),Math.max(0,e.clientX-x0));
+  knob.style.transform=`translateX(${dx}px)`;
 };
 knob.onpointerup=()=>{
   if(x0!==null&&dx>max()*0.85&&btn&&!btn.disabled){
