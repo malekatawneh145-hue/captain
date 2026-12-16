@@ -196,7 +196,7 @@
     }
     var d = (await sb.from('drivers').select('*').eq('id', u.id).single()).data;
     var nm = d.first_name || d.name || '';
-    if (d.approval === 'approved') { var s = document.createElement('script'); s.src = 'ride.js?v=1'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); return;
+    if (d.approval === 'approved') { var s = document.createElement('script'); s.src = 'ride.js?v=2'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); return;
       view('أهلاً ' + nm + ' 🚕',
         '<p style="text-align:center;line-height:1.8">' + (d.car_type || '') + '<br>' + (d.plate || '') + '</p>' +
         '<p style="text-align:center;color:#4c4">حسابك مفعّل ✓</p>' +

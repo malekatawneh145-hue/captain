@@ -47,7 +47,7 @@ window.rideHome = async function (sb, driver) {
     return;
   }
   map = L.map('rmap').setView([32.5556, 35.85], 13);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+  load('script', { src: 'map.js' }).then(function () { niceMap(map, load); });
 
   if (navigator.geolocation) {
     watch = navigator.geolocation.watchPosition(function (p) {
