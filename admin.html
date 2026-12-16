@@ -78,8 +78,8 @@ async function card(d) {
       list();
     };
   }
-  action('موافقة', 'approved', 'ok');
-  action('رفض', 'rejected', 'no');
+  if (d.approval !== 'approved') action('موافقة', 'approved', 'ok');
+  if (d.approval !== 'rejected') action('رفض', 'rejected', 'no');
 }
 sb.auth.getSession().then(function (r) { r.data.session ? list() : login(); });
 </script>
