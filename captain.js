@@ -155,6 +155,30 @@
     };
   }
 
+  function sent(em) {
+    view('أدخل رمز التأكيد',
+      '<p style="text-align:center">بعتنا رمز على<br><b id="otpem"></b></p>' +
+      '<input id="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="الصق الرمز هون">' +
+      '<button id="okc">تأكيد</button>' +
+      '<p id="otpmsg" style="text-align:center"></p>' +
+      '<button id="again">إرسال الرمز من جديد</button>' +
+      '<button id="back">رجوع لتسجيل الدخول</button>');
+    $('otpem').textContent = em;
+    $('back').onclick = function () { login(); };
+    $('again').onclick = async function () {
+      var r = await sb.auth.resend({ type: 'signup', email: em });
+      $('otpmsg').textContent = r.error ? r.error.message : 'بعتنا رمز جديد';
+    };
+    $('okc').onclick = async function () {
+      var code = $('otp').value
+        .replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); })
+        .replace(/\D/g, '');
+      var r = await sb.auth.verifyOtp({ email: em, token: code, type: 'email' });
+      if (r.error) $('otpmsg').textContent = 'الرمز غلط أو انتهت مدته';
+      else home();
+    };
+  }
+
   function msgScreen(title, text, color) {
     view(title,
       '<p style="text-align:center;line-height:1.8;color:' + color + '">' + text + '</p>' +
