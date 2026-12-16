@@ -1,0 +1,190 @@
+window.rideHome = async function (sb, driver) {
+  if (document.getElementById('ride')) return;
+  function load(tag, attr) {
+    return new Promise(function (ok, no) {
+      var e = document.createElement(tag);
+      Object.assign(e, attr);
+      e.onload = ok; e.onerror = no;
+      document.head.appendChild(e);
+    });
+  }
+  var root = document.createElement('div');
+  root.id = 'ride';
+  root.dir = 'rtl';
+  root.innerHTML =
+    '<style>' +
+    '#ride{position:fixed;inset:0;z-index:9999;background:#111;color:#fff;display:flex;flex-direction:column;font-family:sans-serif}' +
+    '#rtop{display:flex;justify-content:space-between;align-items:center;padding:10px 14px}' +
+    '#rmap{flex:1;min-height:0;background:#ddd}' +
+    '#rpanel{padding:14px;max-height:55%;overflow:auto;background:#161616;border-radius:18px 18px 0 0}' +
+    '#ride button,#ride a.b{width:auto;margin:0;border:0;border-radius:22px;padding:10px 14px;background:#fff;color:#111;font-size:15px;text-decoration:none}' +
+    '#ride button.big{width:100%;background:#ffc107;padding:16px;margin-top:12px;font-weight:bold}' +
+    '.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}' +
+    '.rbox{flex:1;background:#2a2a2a;border-radius:14px;padding:10px;text-align:center}' +
+    '.rbox b{display:block;color:#ffc107;font-size:22px;margin-top:4px}' +
+    '.rcard{background:#2a2a2a;border-radius:14px;padding:12px;margin-top:10px;line-height:1.8}' +
+    '</style>' +
+    '<div id="rtop"><b id="rname"></b><button id="rout">تسجيل الخروج</button></div>' +
+    '<div id="rmap"></div><div id="rpanel">جاري التحميل...</div>';
+  document.body.appendChild(root);
+  var q = function (id) { return document.getElementById(id); };
+  q('rname').textContent = 'أهلاً ' + (driver.first_name || driver.name || '') + ' 🚕';
+
+  var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true;
+  q('rout').onclick = async function () {
+    alive = false;
+    clearInterval(timer);
+    if (watch !== undefined) navigator.geolocation.clearWatch(watch);
+    await sb.auth.signOut();
+    location.reload();
+  };
+
+  try {
+    await load('link', { rel: 'stylesheet', href: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css' });
+    await load('script', { src: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js' });
+  } catch (e) {
+    q('rpanel').textContent = 'ما تحملت الخريطة، افحص النت وحدّث الصفحة';
+    return;
+  }
+  map = L.map('rmap').setView([32.5556, 35.85], 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+
+  if (navigator.geolocation) {
+    watch = navigator.geolocation.watchPosition(function (p) {
+      var first = !me;
+      me = [p.coords.latitude, p.coords.longitude];
+      if (!meMark) meMark = L.circleMarker(me, { radius: 9, color: '#fff', fillColor: '#d32f2f', fillOpacity: 1 }).addTo(map);
+      else meMark.setLatLng(me);
+      if (first) { map.setView(me, 15); shown = null; refresh(); }
+    }, function () {}, { enableHighAccuracy: true });
+  }
+
+  function add(parent, tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (cls) e.className = cls;
+    parent.appendChild(e);
+    return e;
+  }
+
+  function clearRoute() {
+    if (goalMark) map.removeLayer(goalMark);
+    if (line) map.removeLayer(line);
+    goalMark = line = routed = null;
+  }
+
+  async function drawRoute(goal) {
+    var key = goal.join();
+    if (routed === key) return;
+    clearRoute();
+    routed = key;
+    goalMark = L.marker(goal).addTo(map);
+    if (!me) { map.setView(goal, 15); routed = null; return; }
+    var pts = [me, goal], km = map.distance(me, goal) / 1000, min = null;
+    try {
+      var j = await (await fetch('https://router.project-osrm.org/route/v1/driving/' +
+        me[1] + ',' + me[0] + ';' + goal[1] + ',' + goal[0] + '?overview=full&geometries=geojson')).json();
+      pts = j.routes[0].geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
+      km = j.routes[0].distance / 1000;
+      min = Math.ceil(j.routes[0].duration / 60);
+    } catch (e) {}
+    if (routed !== key) return;
+    if (line) map.removeLayer(line);
+    line = L.polyline(pts, { color: '#111', weight: 5 }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [30, 30] });
+    if (q('rkm')) q('rkm').textContent = km.toFixed(1) + ' كم';
+    if (q('rmin')) q('rmin').textContent = min === null ? '-' : min + ' دقيقة';
+  }
+
+  function showRide(t) {
+    var p = q('rpanel');
+    p.innerHTML = '';
+    var top = add(p, 'div', '', 'rrow');
+    add(top, 'b', t.name || 'زبون');
+    var links = add(top, 'div', '', 'rrow');
+    var phone = String(t.phone || '').replace(/\D/g, '');
+    if (phone) {
+      [['واتساب', 'https://wa.me/' + phone.replace(/^0/, '962')],
+       ['اتصال', 'tel:' + phone], ['رسالة', 'sms:' + phone]].forEach(function (x) {
+        var a = add(links, 'a', x[0], 'b');
+        a.href = x[1];
+        if (x[0] === 'واتساب') a.target = '_blank';
+      });
+    }
+    var started = t.status === 'started';
+    add(p, 'div', (started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')) +
+      ' | الأجرة: ' + (t.price == null ? '-' : t.price + ' د.أ'), 'rcard');
+    var boxes = add(p, 'div', '', 'rrow');
+    boxes.style.marginTop = '10px';
+    [['الوقت', 'rmin'], ['المسافة', 'rkm']].forEach(function (x) {
+      var b = add(boxes, 'div', x[0], 'rbox');
+      add(b, 'b', '-').id = x[1];
+    });
+    var lat = started ? t.dest_lat : t.pickup_lat, lng = started ? t.dest_lng : t.pickup_lng;
+    clearRoute();
+    if (lat != null && lng != null) {
+      var nav = add(boxes, 'a', '➤ ملاحة', 'b');
+      nav.href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+      nav.target = '_blank';
+      drawRoute([Number(lat), Number(lng)]);
+    }
+    var step = t.status === 'coming' ? ['وصلت للزبون', 'arrived']
+      : t.status === 'arrived' ? ['بدء الرحلة', 'started'] : ['إنهاء الرحلة', 'finished'];
+    var btn = add(p, 'button', step[0], 'big');
+    btn.onclick = async function () {
+      if (!confirm(step[0] + '؟')) return;
+      btn.disabled = true;
+      var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1] });
+      if (r.error) { btn.disabled = false; return alert(r.error.message); }
+      refresh();
+    };
+  }
+
+  function showOrders(list) {
+    var p = q('rpanel');
+    p.innerHTML = '';
+    clearRoute();
+    add(p, 'b', list.length ? 'طلبات جديدة' : 'بانتظار الطلبات...');
+    list.forEach(function (o) {
+      var c = add(p, 'div', '', 'rcard');
+      add(c, 'div', 'من: ' + (o.pickup_name || '-'));
+      add(c, 'div', 'إلى: ' + (o.dest_name || '-'));
+      add(c, 'div', 'الأجرة: ' + (o.price == null ? '-' : o.price + ' د.أ'));
+      var btn = add(c, 'button', 'قبول الرحلة', 'big');
+      btn.onclick = async function () {
+        btn.disabled = true;
+        var r = await sb.rpc('accept_order', { p_order_id: o.id });
+        if (r.error) {
+          var m = r.error.message;
+          alert(m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m);
+          shown = null;
+        }
+        refresh();
+      };
+    });
+  }
+
+  async function refresh() {
+    if (!alive || busy) return;
+    busy = true;
+    try {
+      var r = await sb.rpc('current_ride');
+      if (r.error) throw r.error;
+      var data = r.data, render = showRide;
+      if (!data) {
+        var o = await sb.from('orders').select('*').eq('status', 'pending').order('created_at', { ascending: false }).limit(10);
+        if (o.error) throw o.error;
+        data = o.data; render = showOrders;
+      }
+      var sign = JSON.stringify(data);
+      if (sign !== shown) { shown = sign; render(data); map.invalidateSize(); }
+    } catch (e) {
+      shown = null;
+      q('rpanel').textContent = 'صار خطأ: ' + (e.message || e);
+    } finally {
+      busy = false;
+    }
+  }
+  refresh();
+  timer = setInterval(refresh, 5000);
+};
