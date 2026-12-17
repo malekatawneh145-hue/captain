@@ -112,6 +112,7 @@ window.rideHome = async function (sb, driver) {
       });
     }
     var started = t.status === 'started';
+    waitTrip(started ? t.trip_id : null);
     add(p, 'div', (started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')) +
       ' | الأجرة: ' + (t.price == null ? '-' : t.price + ' ل.س'), 'rcard');
     var boxes = add(p, 'div', '', 'rrow');
@@ -134,13 +135,15 @@ window.rideHome = async function (sb, driver) {
     btn.onclick = async function () {
       if (!confirm(step[0] + '؟')) return;
       btn.disabled = true;
-      var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1] });
+      var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id) });
       if (r.error) { btn.disabled = false; return alert(r.error.message); }
+      if (step[1] === 'finished') waitDone(t.trip_id, t.price);
       refresh();
     };
   }
 
   function showOrders(list) {
+    waitTrip(null);
     var p = q('rpanel');
     p.innerHTML = '';
     clearRoute();
@@ -188,3 +191,40 @@ window.rideHome = async function (sb, driver) {
   refresh();
   timer = setInterval(refresh, 5000);
 };
+
+(function () {
+  var id = null, pos = null, anchor = null, still = 0, total = 0, last = Date.now();
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;top:60px;left:10px;z-index:9999;background:#222;color:#fff;padding:8px 12px;border-radius:10px;display:none';
+  document.body.appendChild(box);
+  function load(i) { try { return +localStorage.getItem('wait_' + i) || 0; } catch (e) { return 0; } }
+  function save() { try { localStorage.setItem('wait_' + id, total); } catch (e) {} }
+  function fee(s) { return Math.floor(s / 60) * 20; }
+  function awake() { if (id && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); }
+  window.waitSecs = function (i) { return Math.floor(i === id ? total : load(i)); };
+  window.waitTrip = function (i) {
+    if (i === id) return;
+    id = i; anchor = null; still = 0; total = i ? load(i) : 0;
+    box.style.display = i ? 'block' : 'none';
+    awake();
+  };
+  window.waitDone = function (i, price) {
+    var f = fee(waitSecs(i));
+    waitTrip(null);
+    try { localStorage.removeItem('wait_' + i); } catch (e) {}
+    if (price != null) alert('المبلغ المطلوب: ' + (Number(price) + f) + ' ل.س (منها وقوف ' + f + ')');
+  };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) awake(); });
+  if (navigator.geolocation) navigator.geolocation.watchPosition(function (p) { pos = p.coords; }, function () {}, { enableHighAccuracy: true });
+  setInterval(function () {
+    var now = Date.now(), dt = (now - last) / 1000;
+    last = now;
+    if (!id || !pos) return;
+    if (dt > 10) { anchor = null; still = 0; return; }
+    var far = !anchor || Math.hypot((pos.latitude - anchor.latitude) * 111320,
+      (pos.longitude - anchor.longitude) * 111320 * Math.cos(pos.latitude * Math.PI / 180)) > 25;
+    if (far) { anchor = pos; still = 0; }
+    else { still += dt; if (still > 60) { total += dt; save(); } }
+    box.textContent = '⏱ وقوف محسوب: ' + Math.floor(total / 60) + ':' + ('0' + Math.floor(total % 60)).slice(-2) + ' | +' + fee(total) + ' ل.س';
+  }, 1000);
+})();
