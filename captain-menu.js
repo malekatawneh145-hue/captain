@@ -216,7 +216,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 
     // الزر بيظهر بس لما الكابتن يكون مسجل دخول
-    function gate(s) { var d = document.getElementById('cmDbg') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'cmDbg'})); d.style.cssText = 'position:fixed;top:70px;right:10px;z-index:99999;background:#000;color:#fff;padding:4px 8px;font-size:12px'; if (s) { load().then(function () { var ok = cap.is_approved === true; d.textContent = ok ? 'ok' : ('approved=' + cap.is_approved + ' err=' + window.cmErr + ' id=' + (uid || 'none')); fab.style.display = ok ? 'grid' : 'none'; }); } else { d.textContent = 'no session'; fab.style.display = 'none'; } }
+    function gate(s) { if (s) { load().then(function () { var ok = cap.is_approved === true; fab.style.display = ok ? 'grid' : 'none'; }); } else { fab.style.display = 'none'; setOpen(false); pn.classList.remove('show'); } }
     sb().auth.getSession().then(function (r) { gate(r.data && r.data.session); });
     sb().auth.onAuthStateChange(function (_e, s) { gate(s); });
   }
