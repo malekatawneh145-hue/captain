@@ -53,7 +53,7 @@ window.rideHome = async function (sb, driver) {
     watch = navigator.geolocation.watchPosition(function (p) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
-      if (!meMark) meMark = L.circleMarker(me, { radius: 9, color: '#fff', fillColor: '#d32f2f', fillOpacity: 1 }).addTo(map);
+      if (!meMark) meMark = L.marker(me, { icon: L.divIcon({ className: 'carIc', html: '<div style=font-size:32px>🚗</div>', iconSize: [32, 32], iconAnchor: [16, 16] }) }).addTo(map);
       else meMark.setLatLng(me);
       if (first) { map.setView(me, 15); shown = null; refresh(); }
     }, function () {}, { enableHighAccuracy: true });
