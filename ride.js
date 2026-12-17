@@ -132,11 +132,11 @@ window.rideHome = async function (sb, driver) {
     var step = t.status === 'coming' ? ['وصلت للزبون', 'arrived']
       : t.status === 'arrived' ? ['بدء الرحلة', 'started'] : ['إنهاء الرحلة', 'finished'];
     var btn = add(p, 'button', step[0], 'big');
+      setTimeout(function () { makeSwipe(btn); });
     btn.onclick = async function () {
-      if (!confirm(step[0] + '؟')) return;
       btn.disabled = true;
       var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id) });
-      if (r.error) { btn.disabled = false; return alert(r.error.message); }
+      if (r.error) { btn.disabled = false; return showBill(r.error.message); }
       if (step[1] === 'finished') waitDone(t.trip_id, t.price);
       refresh();
     };
@@ -243,4 +243,23 @@ function showBill(text) {
   card.append(p, ok);
   bg.appendChild(card);
   document.body.appendChild(bg);
+}
+
+function makeSwipe(btn) {
+  var box = document.createElement('div');
+  box.style.cssText = 'background:#BD5F5F;color:#fff;border-radius:12px;padding:12px;text-align:center';
+  var label = document.createElement('div');
+  label.textContent = 'اسحب: ' + btn.textContent;
+  var s = document.createElement('input');
+  s.type = 'range'; s.value = 0;
+  s.style.cssText = 'width:100%;direction:ltr;accent-color:#fff';
+  var from = null;
+  s.oninput = function () { if (from === null) from = +s.value; };
+  s.onchange = function () {
+    if (from !== null && from < 30 && +s.value >= 90 && !btn.disabled) btn.onclick();
+    from = null; s.value = 0;
+  };
+  box.append(label, s);
+  btn.style.display = 'none';
+  btn.after(box);
 }
