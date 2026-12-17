@@ -8,10 +8,10 @@
   var css = '' +
   '#cm{--drawer:#15171c;--ink:#f4f6fa;--icon:#7f8aa3;--btn:#383b42;--line:#262a33;--accent:#f5b800;font-family:"Cairo",system-ui,Tahoma,sans-serif;direction:rtl;color:var(--ink)}' +
   '#cm *{box-sizing:border-box}' +
-  '#cm .fab{position:fixed;top:68px;right:14px;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#1b1e24;display:none;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;z-index:9000}' +
-  '#cm .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:9010}' +
+  '#cm .fab{position:fixed;top:68px;right:14px;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#1b1e24;display:none;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;z-index:99990}' +
+  '#cm .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:99991}' +
   '#cm.open .scrim{opacity:1;pointer-events:auto}' +
-  '#cm .drawer{position:fixed;top:0;bottom:0;right:0;width:78%;max-width:360px;background:var(--drawer);z-index:9020;display:flex;flex-direction:column;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(100%);transition:transform .28s ease}' +
+  '#cm .drawer{position:fixed;top:0;bottom:0;right:0;width:78%;max-width:360px;background:var(--drawer);z-index:99992;display:flex;flex-direction:column;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(100%);transition:transform .28s ease}' +
   '#cm.open .drawer{transform:none}' +
   '#cm .head{display:flex;align-items:center;gap:14px;margin-bottom:26px}' +
   '#cm .avatar{width:62px;height:62px;border-radius:50%;background:#2a2f3a;overflow:hidden;flex:none;display:grid;place-items:center}' +
@@ -22,14 +22,14 @@
   '#cm .item svg{width:26px;height:26px;flex:none;stroke:var(--icon);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
   '#cm .item .bal{margin-inline-start:auto;font-size:15px;color:var(--accent)}' +
   '#cm .logout{margin-top:14px;border:0;background:var(--btn);color:var(--ink);font:inherit;font-size:17px;font-weight:600;padding:14px;border-radius:14px;cursor:pointer;width:100%}' +
-  '#cm .sheet{position:fixed;left:0;right:0;bottom:0;background:var(--drawer);z-index:9040;border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s ease}' +
+  '#cm .sheet{position:fixed;left:0;right:0;bottom:0;background:var(--drawer);z-index:99994;border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s ease}' +
   '#cm .sheet.show{transform:none}' +
   '#cm .sheet h2{margin:0 0 14px;font-size:18px}' +
   '#cm .act{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;margin-top:10px;border-radius:14px;font:inherit;font-weight:700;font-size:17px;text-decoration:none;color:#fff;border:0;cursor:pointer}' +
   '#cm .wa{background:#1fa855}#cm .call{background:#2f6fe0}#cm .gold{background:var(--accent);color:#111}' +
-  '#cm .toast{position:fixed;left:50%;top:80px;transform:translate(-50%,-20px);background:var(--drawer);color:var(--ink);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:.25s;z-index:9060;pointer-events:none;white-space:nowrap}' +
+  '#cm .toast{position:fixed;left:50%;top:80px;transform:translate(-50%,-20px);background:var(--drawer);color:var(--ink);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:.25s;z-index:99996;pointer-events:none;white-space:nowrap}' +
   '#cm .toast.show{opacity:1;transform:translate(-50%,0)}' +
-  '#cm .pn{position:fixed;inset:0;background:var(--drawer);z-index:9030;display:none;flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 18px}' +
+  '#cm .pn{position:fixed;inset:0;background:var(--drawer);z-index:99993;display:none;flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 18px}' +
   '#cm .pn.show{display:flex}' +
   '#cm .pn .bar{display:flex;align-items:center;gap:12px;margin-bottom:16px}' +
   '#cm .pn .bar h2{margin:0;font-size:20px}' +
@@ -216,7 +216,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 
     // الزر بيظهر بس لما الكابتن يكون مسجل دخول
-    function gate(s) { if (s) { load().then(function () { var ok = cap.is_approved === true; fab.style.display = ok ? 'grid' : 'none'; }); } else { fab.style.display = 'none'; setOpen(false); pn.classList.remove('show'); } }
+    function gate(s) { if (s) { load().then(function () { if (cap.is_approved === true) { window.cmOk = true; fab.style.display = 'grid'; } else if (window.cmOk === undefined) { fab.style.display = 'none'; } }); } else { window.cmOk = undefined; fab.style.display = 'none'; setOpen(false); pn.classList.remove('show'); } }
     sb().auth.getSession().then(function (r) { gate(r.data && r.data.session); });
     sb().auth.onAuthStateChange(function (_e, s) { gate(s); });
   }
