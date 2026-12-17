@@ -8,7 +8,7 @@
   var css = '' +
   '#cm{--drawer:#15171c;--ink:#f4f6fa;--icon:#7f8aa3;--btn:#383b42;--line:#262a33;--accent:#f5b800;font-family:"Cairo",system-ui,Tahoma,sans-serif;direction:rtl;color:var(--ink)}' +
   '#cm *{box-sizing:border-box}' +
-  '#cm .fab{position:fixed;top:68px;right:14px;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#1b1e24;display:none;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;z-index:99990}' +
+  '#cm .fab{position:fixed;top:34px;left:12px;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#1b1e24;display:none;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;z-index:99990}' +
   '#cm .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:99991}' +
   '#cm.open .scrim{opacity:1;pointer-events:auto}' +
   '#cm .drawer{position:fixed;top:0;bottom:0;right:0;width:78%;max-width:360px;background:var(--drawer);z-index:99992;display:flex;flex-direction:column;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(100%);transition:transform .28s ease}' +
@@ -229,3 +229,4 @@
 })();
 
 
+setInterval(function () { var i, el, all = document.querySelectorAll('body *'); for (i = 0; i < all.length; i++) { el = all[i]; if (window.cmRoot && window.cmRoot.contains(el)) { continue; } var t = el.textContent.trim(); if (el.tagName === 'BUTTON' && t === 'تسجيل الخروج') { el.style.display = 'none'; } else if (t.indexOf('أهلاً') > -1 && t.length < 40 && el.querySelector('button') === null && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') { el.style.display = 'none'; } } }, 400);
