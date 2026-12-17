@@ -104,11 +104,12 @@
       try {
         var u = (await sb().auth.getUser()).data.user; if (!u) return; uid = u.id;
         var r = await sb().from('captains').select('*').eq('id', uid).maybeSingle();
+        window.cmErr = r.error ? r.error.message : (r.data ? 'row' : 'norow');
         if (!r.data) { await sb().from('captains').insert({ id: uid, email: u.email }); r = await sb().from('captains').select('*').eq('id', uid).maybeSingle(); }
         cap = r.data || {}; cap.email = cap.email || u.email;
         var w = await sb().from('wallet_balance').select('balance').eq('captain_id', uid).maybeSingle();
         bal = w.data ? w.data.balance : 0;
-      } catch (e) {}
+      } catch (e) { window.cmErr = 'EXC ' + e.message; }
       paint();
     }
 
@@ -215,7 +216,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 
     // الزر بيظهر بس لما الكابتن يكون مسجل دخول
-    function gate(s) { var d = document.getElementById('cmDbg') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'cmDbg'})); d.style.cssText = 'position:fixed;top:70px;right:10px;z-index:99999;background:#000;color:#fff;padding:4px 8px;font-size:12px'; if (s) { load().then(function () { var ok = cap.is_approved === true; d.textContent = ok ? 'ok' : ('approved=' + cap.is_approved + ' id=' + (uid || 'none')); fab.style.display = ok ? 'grid' : 'none'; }); } else { d.textContent = 'no session'; fab.style.display = 'none'; } }
+    function gate(s) { var d = document.getElementById('cmDbg') || document.body.appendChild(Object.assign(document.createElement('div'), {id: 'cmDbg'})); d.style.cssText = 'position:fixed;top:70px;right:10px;z-index:99999;background:#000;color:#fff;padding:4px 8px;font-size:12px'; if (s) { load().then(function () { var ok = cap.is_approved === true; d.textContent = ok ? 'ok' : ('approved=' + cap.is_approved + ' err=' + window.cmErr + ' id=' + (uid || 'none')); fab.style.display = ok ? 'grid' : 'none'; }); } else { d.textContent = 'no session'; fab.style.display = 'none'; } }
     sb().auth.getSession().then(function (r) { gate(r.data && r.data.session); });
     sb().auth.onAuthStateChange(function (_e, s) { gate(s); });
   }
