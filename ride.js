@@ -212,7 +212,7 @@ window.rideHome = async function (sb, driver) {
     var f = fee(waitSecs(i));
     waitTrip(null);
     try { localStorage.removeItem('wait_' + i); } catch (e) {}
-    if (price != null) alert('المبلغ المطلوب: ' + (Number(price) + f) + ' ل.س (منها وقوف ' + f + ')');
+    if (price != null) showBill('المبلغ المطلوب: ' + (Number(price) + f) + ' ل.س (منها وقوف ' + f + ')');
   };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) awake(); });
   if (navigator.geolocation) navigator.geolocation.watchPosition(function (p) { pos = p.coords; }, function () {}, { enableHighAccuracy: true });
@@ -228,3 +228,19 @@ window.rideHome = async function (sb, driver) {
     box.textContent = '⏱ وقوف محسوب: ' + Math.floor(total / 60) + ':' + ('0' + Math.floor(total % 60)).slice(-2) + ' | +' + fee(total) + ' ل.س';
   }, 1000);
 })();
+
+function showBill(text) {
+  var bg = document.createElement('div');
+  bg.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center';
+  var card = document.createElement('div');
+  card.style.cssText = 'background:#fff;color:#222;border-radius:16px;padding:24px;width:80%;text-align:center;direction:rtl';
+  var p = document.createElement('p');
+  p.textContent = text;
+  var ok = document.createElement('button');
+  ok.textContent = 'تم';
+  ok.style.cssText = 'width:100%;padding:12px;border:0;border-radius:10px;background:#BD5F5F;color:#fff;font-size:16px';
+  ok.onclick = function () { bg.remove(); };
+  card.append(p, ok);
+  bg.appendChild(card);
+  document.body.appendChild(bg);
+}
