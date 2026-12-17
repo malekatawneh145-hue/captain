@@ -113,7 +113,7 @@ window.rideHome = async function (sb, driver) {
     }
     var started = t.status === 'started';
     add(p, 'div', (started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')) +
-      ' | الأجرة: ' + (t.price == null ? '-' : t.price + ' د.أ'), 'rcard');
+      ' | الأجرة: ' + (t.price == null ? '-' : t.price + ' ل.س'), 'rcard');
     var boxes = add(p, 'div', '', 'rrow');
     boxes.style.marginTop = '10px';
     [['الوقت', 'rmin'], ['المسافة', 'rkm']].forEach(function (x) {
@@ -149,7 +149,7 @@ window.rideHome = async function (sb, driver) {
       var c = add(p, 'div', '', 'rcard');
       add(c, 'div', 'من: ' + (o.pickup_name || '-'));
       add(c, 'div', 'إلى: ' + (o.dest_name || '-'));
-      add(c, 'div', 'الأجرة: ' + (o.price == null ? '-' : o.price + ' د.أ'));
+      add(c, 'div', 'الأجرة: ' + (o.price == null ? '-' : o.price + ' ل.س'));
       var btn = add(c, 'button', 'قبول الرحلة', 'big');
       btn.onclick = async function () {
         btn.disabled = true;
