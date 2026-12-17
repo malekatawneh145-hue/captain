@@ -107,6 +107,7 @@
         window.cmErr = r.error ? r.error.message : (r.data ? 'row' : 'norow');
         if (!r.data) { await sb().from('captains').insert({ id: uid, email: u.email }); r = await sb().from('captains').select('*').eq('id', uid).maybeSingle(); }
         cap = r.data || {}; cap.email = cap.email || u.email;
+        try { var dr = await sb().from('drivers').select('approval').eq('auth_id', uid).maybeSingle(); if (dr.data) { cap.is_approved = (dr.data.approval === 'approved'); } } catch (e) {}
         var w = await sb().from('wallet_balance').select('balance').eq('captain_id', uid).maybeSingle();
         bal = w.data ? w.data.balance : 0;
       } catch (e) { window.cmErr = 'EXC ' + e.message; }
