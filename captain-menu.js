@@ -233,7 +233,7 @@
         openPanel('الإشعارات', '<div class="mut">جاري التحميل...</div>');
         var r = await sb().from('notifications').select('*').order('created_at', { ascending: false }).limit(40);
         pb.innerHTML = (r.data || []).map(function (n) {
-          return '<div class="card"><b>' + esc(n.title) + '</b><div style="margin-top:4px">' + esc(n.body) + '</div><div class="mut" style="margin-top:6px">' + new Date(n.created_at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn')) + '</div></div>';
+          return '<div class="card"><b>' + esc(n.title) + '</b><div style="margin-top:4px">' + esc(n.body) + '</div><div class="mut" style="margin-top:6px">' + new Date(n.created_at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { dateStyle: 'short', timeStyle: 'short' }) + '</div></div>';
         }).join('') || '<div class="mut">ما في إشعارات</div>';
         sb().from('notifications').update({ is_read: true }).eq('captain_id', uid).eq('is_read', false).then(function () {});
       },
@@ -246,7 +246,7 @@
         pb.innerHTML = list.map(function (t, i) {
           return '<div class="card" data-i="' + i + '"' + (t.status === 'finished' ? ' style="cursor:pointer"' : '') + '><div class="row" style="padding-top:0"><b>' + esc(t.customer || 'زبون') + '</b><b style="color:var(--accent)">' + (t.price == null ? '-' : money(t.price) + ' ل.س') + '</b></div>' +
             '<div style="margin-top:8px">من: ' + esc(t.pickup_name || '-') + '</div><div>إلى: ' + esc(t.dest_name || '-') + '</div>' +
-            '<div class="mut" style="margin-top:6px">' + new Date(t.at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn')) + ' · ' + (st[t.status] || esc(t.status)) + (t.status === 'finished' ? ' · اكبس لتشوف الطريق' : '') + '</div></div>';
+            '<div class="mut" style="margin-top:6px">' + new Date(t.at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + (st[t.status] || esc(t.status)) + (t.status === 'finished' ? ' · اكبس لتشوف الطريق' : '') + '</div></div>';
         }).join('') || '<div class="mut">ما في رحلات لسا</div>';
         // اكبس على رحلة منتهية: خريطة الطريق والمسافة والوقت
         Array.prototype.forEach.call(pb.querySelectorAll('.card[data-i]'), function (c) {
