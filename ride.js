@@ -50,8 +50,18 @@ window.rideHome = async function (sb, driver) {
   }
   paintOnline();
   sb.rpc('set_my_online', { p_online: online }).then(function () {});
+  // الشاشة بتضل شغّالة وهو متصل، مشان يوصله الطلب ويرن
+  var lock = null;
+  function keepAwake() {
+    if (!online || document.hidden || !navigator.wakeLock || lock) return;
+    navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+  keepAwake();
   q('ronline').onclick = function () {
     online = !online;
+    if (online) { window.ylAskNotify && ylAskNotify(); keepAwake(); }
+    else if (lock) { lock.release(); lock = null; }
     localStorage.setItem('cap_online', online ? '1' : '0');
     paintOnline();
     sb.rpc('set_my_online', { p_online: online }).then(function () {});
@@ -173,10 +183,71 @@ window.rideHome = async function (sb, driver) {
       if (step[1] === 'finished') { curTrip = null; waitDone(t.trip_id, t.price); }
       refresh();
     };
+    if (t.status === 'coming' || t.status === 'arrived') {
+      var cx = add(p, 'button', 'إلغاء الرحلة');
+      cx.style.cssText = 'width:100%;justify-content:center;margin-top:10px;background:transparent;border:1.5px solid var(--line);color:var(--muted)';
+      cx.onclick = askCancel;
+    }
+  }
+
+  // تنبيه لما يوصل طلب جديد ما شفناه قبل
+  var seenOrders = {};
+  function alertNew(list) {
+    var fresh = list.filter(function (o) { return !seenOrders[o.id]; });
+    list.forEach(function (o) { seenOrders[o.id] = 1; });
+    if (fresh.length && window.ylAlert) {
+      var o = fresh[0];
+      ylAlert({ title: 'طلب جديد 🚕', tag: 'order', body: (o.price == null ? 'بدون وجهة' : o.price + ' ل.س') + ' · من ' + (o.pickup_name || '-') });
+    }
+  }
+
+  // الكابتن بيلغي الرحلة مع السبب
+  var CANCEL_REASONS = ['الزبون ما طلع / ما إجا', 'ما قدرت أتواصل مع الزبون', 'الزبون طلب مني ألغي', 'العنوان غلط أو بعيد كثير', 'عطل بالسيارة', 'سبب ثاني'];
+  function askCancel() {
+    var bg = document.createElement('div');
+    bg.id = 'rcx';
+    bg.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;direction:rtl;font-family:Cairo,sans-serif';
+    var bx = add(bg, 'div');
+    bx.style.cssText = 'width:100%;max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))';
+    add(bx, 'b', 'ليش بدك تلغي الرحلة؟').style.cssText = 'display:block;font-size:20px';
+    add(bx, 'div', 'الزبون رح يشوف السبب', 'rmut').style.marginBottom = '10px';
+    var pick = null, other = document.createElement('textarea'), ok = document.createElement('button');
+    CANCEL_REASONS.forEach(function (t) {
+      var b = add(bx, 'button', t);
+      b.setAttribute('data-r', '1');
+      b.style.cssText = 'display:block;width:100%;text-align:right;margin:0 0 8px;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);font:700 15px Cairo,sans-serif';
+      b.onclick = function () {
+        pick = t;
+        bx.querySelectorAll('button[data-r]').forEach(function (x) { x.style.borderColor = 'var(--line)'; });
+        b.style.borderColor = 'var(--gold)';
+        other.style.display = t === 'سبب ثاني' ? 'block' : 'none';
+        ok.disabled = false; ok.style.opacity = 1;
+      };
+    });
+    other.placeholder = 'اكتب السبب...'; other.maxLength = 150;
+    other.style.cssText = 'display:none;width:100%;box-sizing:border-box;min-height:60px;margin-bottom:8px;padding:10px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);font:600 15px Cairo,sans-serif';
+    bx.appendChild(other);
+    ok.className = 'rok'; ok.textContent = 'تأكيد إلغاء الرحلة'; ok.disabled = true;
+    ok.style.cssText = 'display:block;width:100%;padding:16px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:800 17px Cairo,sans-serif;opacity:.45';
+    bx.appendChild(ok);
+    var no = add(bx, 'button', 'رجوع');
+    no.style.cssText = 'display:block;width:100%;padding:14px;margin-top:8px;border:0;background:none;color:var(--ink);font:800 16px Cairo,sans-serif';
+    no.onclick = function () { bg.remove(); };
+    ok.onclick = async function () {
+      ok.disabled = true; ok.textContent = 'عم نلغي...';
+      var reason = pick === 'سبب ثاني' && other.value.trim() ? other.value.trim() : pick;
+      var r = await sb.rpc('driver_cancel_trip', { p_reason: reason });
+      bg.remove();
+      if (r.error) { showBill(r.error.message.indexOf('nothing_to_cancel') > -1 ? 'ما بتقدر تلغي، الرحلة بلشت أو خلصت' : 'ما زبط الإلغاء، جرّب كمان مرة'); }
+      else { curTrip = null; waitTrip(null); showBill('انلغت الرحلة ✅ وصار فيك تستلم طلبات'); }
+      shown = null; refresh();
+    };
+    document.body.appendChild(bg);
   }
 
   function showOrders(list) {
     waitTrip(null);
+    alertNew(list);
     var p = q('rpanel');
     p.innerHTML = '';
     clearRoute();
@@ -195,7 +266,7 @@ window.rideHome = async function (sb, driver) {
         var r = await sb.rpc('accept_order', { p_order_id: o.id });
         if (r.error) {
           var m = r.error.message;
-          alert(m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m);
+          showBill(m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m);
           shown = null;
         }
         refresh();
@@ -211,7 +282,7 @@ window.rideHome = async function (sb, driver) {
       if (r.error) throw r.error;
       var data = r.data, render = showRide;
       if (data) curTrip = data.trip_id;
-      else if (curTrip) { curTrip = null; showBill('الزبون ألغى الرحلة ❌'); }
+      else if (curTrip) { curTrip = null; showBill('الزبون ألغى الرحلة ❌'); window.ylAlert && ylAlert({ title: 'الزبون ألغى الرحلة', tones: [660, 440], tag: 'trip' }); }
       if (!data && !online) {
         data = 'offline';
         render = function () {
@@ -286,12 +357,12 @@ function showBill(text) {
   var bg = document.createElement('div');
   bg.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center';
   var card = document.createElement('div');
-  card.style.cssText = 'background:#fff;color:#222;border-radius:16px;padding:24px;width:80%;text-align:center;direction:rtl';
+  card.style.cssText = 'font:600 17px Cairo,sans-serif;background:#fff;color:#222;border-radius:16px;padding:24px;width:80%;text-align:center;direction:rtl';
   var p = document.createElement('p');
   p.textContent = text;
   var ok = document.createElement('button');
   ok.textContent = 'تم';
-  ok.style.cssText = 'width:100%;padding:12px;border:0;border-radius:10px;background:#BD5F5F;color:#fff;font-size:16px';
+  ok.style.cssText = 'width:100%;padding:12px;border:0;border-radius:10px;background:#C9483F;color:#fff;font:700 16px Cairo,sans-serif';
   ok.onclick = function () { bg.remove(); };
   card.append(p, ok);
   bg.appendChild(card);

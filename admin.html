@@ -3,85 +3,266 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لوحة الأدمن</title>
+<meta name="theme-color" content="#15110F">
+<title>لوحة الإدارة - يلا توصيله</title>
+<link rel="icon" href="icon-192.png">
 <style>
-body{font-family:sans-serif;background:#151515;color:#fff;margin:0;padding:16px}
-input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #f80;background:#222;color:#fff;font-size:16px}
-.card{border:1px solid #444;border-radius:12px;padding:12px;margin:12px 0}
-.ok{background:#1b6b2f;border:0}.no{background:#8b2020;border:0}
-a{color:#fa3;display:inline-block;margin:6px 0 6px 14px}
+:root{--bg:#15110F;--card:#221B18;--card2:#2C2420;--line:#3A302B;--ink:#F6EFEA;--muted:#B5A79F;--brand:#C9483F;--gold:#E0A526;--ok:#1E8E5A}
+*{box-sizing:border-box}
+body{font:15px/1.7 Cairo,system-ui,Tahoma,sans-serif;background:var(--bg);color:var(--ink);margin:0}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--card);position:sticky;top:0;z-index:5}
+header b{font-size:18px;flex:1}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:var(--bg);position:sticky;top:56px;z-index:5;scrollbar-width:none}
+nav button{flex:none;width:auto;margin:0;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Cairo,sans-serif}
+nav button.on{background:var(--brand);border-color:var(--brand)}
+main{padding:6px 14px 40px;max-width:900px;margin:0 auto}
+input,select,button{width:100%;padding:11px 12px;margin:5px 0;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:600 15px Cairo,sans-serif}
+button{cursor:pointer;font-weight:800}
+button.p{background:var(--brand);border:0}
+button.sm{width:auto;padding:6px 12px;font-size:13px;margin:4px 0 0 6px}
+.ok{background:var(--ok)!important;border:0}.no{background:#8b2020!important;border:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:10px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center;color:var(--muted);font-size:13px}
+.tile b{display:block;color:var(--gold);font-size:24px}
+.mut{color:var(--muted);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--card2)}
+.t-pending{background:#5a4a12;color:#ffd666}.t-coming,.t-arrived{background:#123f5a;color:#8fd0ff}.t-started{background:#1d4d33;color:#8ff0b5}
+.t-finished{background:#244224;color:#a6e3a6}.t-cancelled{background:#4d1f1f;color:#ff9c9c}
+h3{margin:14px 0 4px;font-size:16px}
+a{color:var(--gold)}
+label.f{display:block;color:var(--muted);font-size:13px;margin-top:6px}
+.bar{height:8px;border-radius:9px;background:var(--brand);margin-top:4px}
+#msg{min-height:22px;color:var(--gold)}
 </style>
 </head>
 <body>
-<h2>لوحة الأدمن</h2>
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 var sb = supabase.createClient('https://lwlnavdeagdosnmbjiyr.supabase.co', 'sb_publishable_ypeV9zEHKCUhDEq2_EmLqA_qVZxtlRY');
-var app = document.getElementById('app');
-function el(tag, text, cls) {
+var app = document.getElementById('app'), body, tab = 'home', auto = null;
+var ST = { pending: 'بانتظار كابتن', accepted: 'مقبول', coming: 'الكابتن جاي', arrived: 'الكابتن وصل', started: 'بالرحلة', finished: 'منتهية', cancelled: 'ملغاة' };
+function h(tag, text, cls, parent) {
   var e = document.createElement(tag);
-  if (text) e.textContent = text;
+  if (text != null) e.textContent = text;
   if (cls) e.className = cls;
-  app.appendChild(e);
+  (parent || body).appendChild(e);
   return e;
 }
+function money(n) { return Math.round(Number(n) || 0).toLocaleString('en') + ' ل.س'; }
+function when(t) { return new Date(t).toLocaleString('ar-SY', { dateStyle: 'short', timeStyle: 'short' }); }
+function tag(s, parent) { return h('span', ST[s] || s, 'tag t-' + s, parent); }
+
 function login(note) {
+  clearInterval(auto);
   app.innerHTML = '';
-  var em = el('input'); em.type = 'email'; em.placeholder = 'الإيميل';
-  var pw = el('input'); pw.type = 'password'; pw.placeholder = 'كلمة السر';
-  var btn = el('button', 'دخول');
-  var msg = el('p', note || '');
+  body = h('main', null, null, app);
+  h('h2', 'لوحة الإدارة');
+  var em = h('input'); em.type = 'email'; em.placeholder = 'الإيميل';
+  var pw = h('input'); pw.type = 'password'; pw.placeholder = 'كلمة السر';
+  var btn = h('button', 'دخول', 'p');
+  var msg = h('p', note || '', 'mut');
   btn.onclick = async function () {
     var r = await sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value });
-    if (r.error) msg.textContent = r.error.message;
-    else list();
+    if (r.error) msg.textContent = 'الإيميل أو كلمة السر غلط';
+    else start();
   };
 }
-async function list() {
+
+async function start() {
   var a = await sb.rpc('is_admin');
-  if (a.error || !a.data) {
-    await sb.auth.signOut();
-    return login(a.error ? a.error.message : 'هذا الحساب مش أدمن');
-  }
-  var r = await sb.from('drivers').select('*');
+  if (a.error || !a.data) { await sb.auth.signOut(); return login(a.error ? a.error.message : 'هاد الحساب مش أدمن'); }
   app.innerHTML = '';
-  el('button', 'تحديث').onclick = list;
-  el('button', 'تسجيل الخروج').onclick = async function () { await sb.auth.signOut(); login(); };
-  if (r.error) return el('p', r.error.message);
-  var rank = function (d) { return d.approval === 'approved' ? 1 : d.approval === 'rejected' ? 2 : 0; };
-  r.data.sort(function (x, y) { return rank(x) - rank(y); });
-  if (!r.data.length) el('p', 'ما في كباتن مسجلين');
-  for (var d of r.data) await card(d);
+  var hd = h('header', null, null, app);
+  h('b', '🚕 لوحة الإدارة', null, hd);
+  var out = h('button', 'خروج', 'sm', hd); out.style.width = 'auto';
+  out.onclick = async function () { await sb.auth.signOut(); login(); };
+  var nav = h('nav', null, null, app);
+  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات']].forEach(function (t) {
+    var b = h('button', t[1], t[0] === tab ? 'on' : '', nav);
+    b.onclick = function () { tab = t[0]; nav.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); show(); };
+  });
+  body = h('main', null, null, app);
+  show();
+  clearInterval(auto);
+  auto = setInterval(function () { if (tab === 'home' && !document.hidden) show(true); }, 15000);
 }
-async function card(d) {
-  var box = el('div', '', 'card');
-  function add(tag, text, cls) { var e = el(tag, text, cls); box.appendChild(e); return e; }
-  add('h3', ((d.first_name || d.name || '') + ' ' + (d.last_name || '')).trim());
-  add('div', 'الهاتف: ' + (d.phone || '-'));
-  add('div', 'السيارة: ' + (d.car_type || '-') + ' | ' + (d.plate || '-'));
-  add('div', 'الحالة: ' + (d.approval === 'approved' ? 'مقبول ✅' : d.approval === 'rejected' ? 'مرفوض ❌' : 'بانتظار المراجعة ⏳'));
-  var docs = [['الهوية', d.id_url], ['الرخصة', d.license_url], ['السيارة', d.vehicle_url]];
-  for (var doc of docs) {
-    if (!doc[1]) { add('div', doc[0] + ': ما انرفعت'); continue; }
+
+var cache = null;
+async function overview() {
+  var r = await sb.rpc('admin_overview');
+  if (r.error) throw r.error;
+  return cache = r.data;
+}
+
+async function show(quiet) {
+  if (!quiet) { body.innerHTML = ''; h('p', 'جاري التحميل...', 'mut'); }
+  try { await PAGES[tab](); }
+  catch (e) { body.innerHTML = ''; h('p', 'صار خطأ: ' + (e.message || e)); }
+}
+
+var PAGES = {
+  home: async function () {
+    var d = await overview();
+    body.innerHTML = '';
+    h('h3', 'اليوم');
+    var t = h('div', null, 'tiles');
+    [['الطلبات', d.today.orders], ['رحلات منتهية', d.today.finished], ['ملغاة', d.today.cancelled], ['الدخل', money(d.today.revenue)],
+     ['كباتن متصلين هلأ', d.online_drivers], ['كباتن بانتظار الموافقة', d.pending_drivers]].forEach(function (x) {
+      var b = h('div', x[0], 'tile', t); h('b', String(x[1]), null, b);
+    });
+    if (d.pending_drivers > 0) {
+      var go = h('button', '⏳ في ' + d.pending_drivers + ' كابتن بانتظار موافقتك', 'p');
+      go.onclick = function () { document.querySelectorAll('nav button')[2].click(); };
+    }
+    h('h3', 'شغّال هلأ (' + d.live.length + ')');
+    if (!d.live.length) h('p', 'ما في طلبات شغّالة', 'mut');
+    d.live.forEach(function (o) { orderCard(o, true); });
+    h('p', 'بتتحدث لحالها كل 15 ثانية', 'mut');
+  },
+  orders: async function () {
+    var d = await overview();
+    body.innerHTML = '';
+    h('h3', 'آخر 40 طلب');
+    d.recent.forEach(function (o) { orderCard(o); });
+  },
+  drivers: async function () {
+    var d = await overview();
+    var r = await sb.from('drivers').select('*');
+    if (r.error) throw r.error;
+    body.innerHTML = '';
+    var stats = {}; d.drivers.forEach(function (x) { stats[x.id] = x; });
+    var rank = function (x) { return x.approval === 'pending' ? 0 : x.approval === 'approved' ? 1 : 2; };
+    r.data.sort(function (a, b) { return rank(a) - rank(b); });
+    h('p', 'الأرقام لآخر 30 يوم. العمولة محسوبة على نسبة ' + d.commission_percent + '%', 'mut');
+    if (!r.data.length) h('p', 'ما في كباتن مسجلين');
+    for (var x of r.data) await driverCard(x, stats[x.id], d.commission_percent);
+  },
+  customers: async function () {
+    body.innerHTML = '';
+    var q = h('input'); q.placeholder = 'دوّر بالاسم أو الرقم';
+    var list = h('div');
+    async function load() {
+      list.innerHTML = '';
+      var r = await sb.rpc('admin_customers', { p_q: q.value.trim() || null });
+      if (r.error) { h('p', r.error.message, null, list); return; }
+      h('p', r.data.length + ' زبون', 'mut', list);
+      r.data.forEach(function (c) {
+        var box = h('div', null, 'card', list);
+        var top = h('div', null, 'row', box);
+        h('b', c.name || '-', null, top);
+        if (c.blocked) h('span', 'موقوف', 'tag t-cancelled', top);
+        h('div', 'الرقم: ' + (c.phone || '-') + ' · سجّل: ' + when(c.created_at), 'mut', box);
+        h('div', 'طلبات: ' + c.orders + ' · منتهية: ' + c.finished + ' · ملغاة: ' + c.cancelled, 'mut', box);
+        var b = h('button', c.blocked ? 'فك الإيقاف' : 'إيقاف الحساب', 'sm ' + (c.blocked ? 'ok' : 'no'), box);
+        b.onclick = async function () {
+          if (!confirm((c.blocked ? 'فك الإيقاف عن ' : 'إيقاف ') + (c.name || 'الزبون') + '؟')) return;
+          var u = await sb.rpc('admin_set_customer_blocked', { p_id: c.id, p_blocked: !c.blocked });
+          if (u.error) return alert(u.error.message);
+          load();
+        };
+      });
+    }
+    var t; q.oninput = function () { clearTimeout(t); t = setTimeout(load, 400); };
+    load();
+  },
+  cancels: async function () {
+    var d = await overview();
+    body.innerHTML = '';
+    h('h3', 'أسباب الإلغاء (آخر 30 يوم)');
+    var total = d.cancel_reasons.reduce(function (s, x) { return s + x.n; }, 0);
+    if (!total) h('p', 'ما في إلغاءات', 'mut');
+    d.cancel_reasons.forEach(function (x) {
+      var c = h('div', null, 'card');
+      var r = h('div', null, 'row', c); h('b', x.reason, null, r); h('span', x.n + ' (' + Math.round(x.n * 100 / total) + '%)', 'mut', r);
+      h('div', null, 'bar', c).style.width = Math.max(4, x.n * 100 / total) + '%';
+    });
+  },
+  settings: async function () {
+    var f = await sb.from('fare_settings').select('*').limit(1).maybeSingle();
+    var cfg = await sb.from('app_config').select('key,value');
+    if (f.error) throw f.error;
+    var fs = f.data || {}, c = {};
+    (cfg.data || []).forEach(function (x) { c[x.key] = x.value; });
+    body.innerHTML = '';
+    h('h3', 'أسعار الرحلة');
+    var F = {};
+    [['opening_fee', 'فتحة العداد (ل.س)'], ['min_fare', 'أقل أجرة (ل.س)'], ['free_km', 'كيلومترات مشمولة بالفتحة'], ['per_km', 'سعر الكيلو بعدها (ل.س)'],
+     ['wait_free_minutes', 'دقايق انتظار مجانية'], ['wait_per_minute', 'سعر دقيقة الانتظار (ل.س)']].forEach(function (x) {
+      h('label', x[1], 'f'); var i = h('input'); i.type = 'number'; i.min = 0; i.step = 'any'; i.value = fs[x[0]] != null ? fs[x[0]] : ''; F[x[0]] = i;
+    });
+    var ex = h('p', '', 'mut');
+    function example() {
+      var km = 5, v = function (k) { return Number(F[k].value) || 0; };
+      var p = Math.max(v('min_fare'), v('opening_fee') + Math.max(0, km - v('free_km')) * v('per_km'));
+      ex.textContent = 'مثال: رحلة 5 كم = ' + money(p);
+    }
+    Object.keys(F).forEach(function (k) { F[k].oninput = example; }); example();
+    h('h3', 'العمولة والدعم');
+    h('label', 'عمولة التطبيق من كل رحلة (%) — للتقارير بس، ما بتنخصم أوتوماتيك', 'f');
+    var pct = h('input'); pct.type = 'number'; pct.min = 0; pct.max = 50; pct.value = c.commission_percent || 0;
+    h('label', 'رقم خدمة العملاء (واتساب)', 'f');
+    var ph = h('input'); ph.type = 'tel'; ph.dir = 'ltr'; ph.value = c.support_phone || '';
+    var msg = h('div', '', null); msg.id = 'msg';
+    var save = h('button', 'حفظ', 'p');
+    save.onclick = async function () {
+      if (!confirm('أكيد؟ الأسعار الجديدة بتنطبق على كل الطلبات الجاية')) return;
+      save.disabled = true;
+      var n = function (k) { return Number(F[k].value); };
+      var r = await sb.rpc('admin_set_settings', {
+        p_opening_fee: Math.round(n('opening_fee')), p_min_fare: Math.round(n('min_fare')), p_free_km: n('free_km'), p_per_km: Math.round(n('per_km')),
+        p_wait_free_minutes: n('wait_free_minutes'), p_wait_per_minute: Math.round(n('wait_per_minute')),
+        p_commission_percent: Number(pct.value) || 0, p_support_phone: ph.value.trim()
+      });
+      save.disabled = false;
+      msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅';
+    };
+  }
+};
+
+function orderCard(o, live) {
+  var c = h('div', null, 'card');
+  var top = h('div', null, 'row', c);
+  tag(o.status, top);
+  h('b', o.price == null ? 'حسب الاتفاق' : money(o.price), null, top).style.color = 'var(--gold)';
+  h('div', '🟢 ' + (o.pickup_name || '-') + '  ←  🔴 ' + (o.dest_name || '-'), null, c);
+  h('div', 'الزبون: ' + (o.customer || '-') + (live && o.customer_phone ? ' (' + o.customer_phone + ')' : '') +
+    ' · الكابتن: ' + (o.driver || '-') + (live && o.driver_phone ? ' (' + o.driver_phone + ')' : '') + ' · ' + when(o.at), 'mut', c);
+  if (o.cancel_reason) h('div', 'سبب الإلغاء: ' + o.cancel_reason, 'mut', c).style.color = '#ff9c9c';
+}
+
+async function driverCard(d, st, pct) {
+  var box = h('div', null, 'card');
+  var top = h('div', null, 'row', box);
+  h('b', ((d.first_name || d.name || '') + ' ' + (d.last_name || '')).trim() || '-', null, top);
+  h('span', d.approval === 'approved' ? 'مقبول' : d.approval === 'rejected' ? 'مرفوض' : d.approval === 'suspended' ? 'موقوف' : 'بانتظار المراجعة',
+    'tag ' + (d.approval === 'approved' ? 't-finished' : d.approval === 'pending' ? 't-pending' : 't-cancelled'), top);
+  h('div', 'الهاتف: ' + (d.phone || '-') + ' · السيارة: ' + (d.car_type || '-') + ' ' + (d.plate || ''), 'mut', box);
+  if (st) h('div', 'رحلات: ' + st.trips + ' · دخل: ' + money(st.revenue) + ' · عمولة (' + pct + '%): ' + money(st.commission) +
+    ' · تقييم: ' + (st.rating != null ? st.rating + ' ⭐' : '-') + ' · ' + (d.status === 'available' ? '🟢 متصل' : d.status === 'busy' ? '🟡 برحلة' : '⚫ غير متصل'), null, box);
+  var links = h('div', null, null, box);
+  for (var doc of [['الهوية', d.id_url], ['الرخصة', d.license_url], ['السيارة', d.vehicle_url]]) {
+    if (!doc[1]) { h('span', doc[0] + ': ما انرفعت  ', 'mut', links); continue; }
     var s = await sb.storage.from('captain-docs').createSignedUrl(doc[1], 3600);
-    if (s.error) { add('div', doc[0] + ': ' + s.error.message); continue; }
-    var link = add('a', 'عرض ' + doc[0]);
-    link.href = s.data.signedUrl;
-    link.target = '_blank';
+    if (s.error) { h('span', doc[0] + ': خطأ  ', 'mut', links); continue; }
+    var a = h('a', 'عرض ' + doc[0], null, links); a.href = s.data.signedUrl; a.target = '_blank'; a.style.marginLeft = '14px';
   }
   function action(label, value, cls) {
-    add('button', label, cls).onclick = async function () {
+    h('button', label, 'sm ' + cls, box).onclick = async function () {
       if (!confirm(label + '؟')) return;
       var u = await sb.from('drivers').update({ approval: value }).eq('id', d.id).select();
       if (u.error || !u.data.length) return alert(u.error ? u.error.message : 'ما تعدّل إشي، افحص الصلاحيات');
-      list();
+      show();
     };
   }
-  if (d.approval !== 'approved') action('موافقة', 'approved', 'ok');
-  if (d.approval !== 'rejected') action('رفض', 'rejected', 'no');
+  if (d.approval !== 'approved') action(d.approval === 'suspended' ? 'رجّعه' : 'موافقة', 'approved', 'ok');
+  if (d.approval === 'pending') action('رفض', 'rejected', 'no');
+  if (d.approval === 'approved') action('إيقاف الكابتن', 'suspended', 'no');
 }
-sb.auth.getSession().then(function (r) { r.data.session ? list() : login(); });
+
+sb.auth.getSession().then(function (r) { r.data.session ? start() : login(); });
 </script>
 </body>
 </html>

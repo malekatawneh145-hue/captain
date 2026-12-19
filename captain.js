@@ -38,7 +38,8 @@
       + inp('ct', 'نوع السيارة (مثال: تيوتا كورولا 2018)') + inp('pl', 'رقم اللوحة')
       + inp('e', 'الإيميل', 'email')
       + inp('p1', 'كلمة السر (6 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
-      + '<button class="p" id="go">إنشاء الحساب</button><button id="back">رجوع</button>');
+      + '<button class="p" id="go">إنشاء الحساب</button><button id="back">رجوع</button>'
+      + '<div style="text-align:center;font-size:13px;opacity:.75;margin-top:8px">بإنشاء الحساب إنت موافق على <a href="terms.html" style="color:#E0A526">شروط الاستخدام والخصوصية</a></div>');
     $('back').onclick = login;
     $('go').onclick = async function () {
       var d = { first_name: $('fn').value.trim(), last_name: $('ln').value.trim(), phone: $('ph').value.trim(), car_type: $('ct').value.trim(), plate: $('pl').value.trim() };
@@ -189,7 +190,7 @@
     }
     var d = (await sb.from('drivers').select('*').eq('auth_id', u.id).single()).data;
     if (d.approval === 'approved') {
-      var s = document.createElement('script'); s.src = 'ride.js?v=10'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
+      var s = document.createElement('script'); s.src = 'ride.js?v=11'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
     } else if (d.approval === 'suspended') {
       msgScreen('الحساب موقوف', 'تم إيقاف حسابك. تواصل مع الإدارة.', '#f66');
     } else if (!d.id_url || !d.license_url || !d.vehicle_url) {

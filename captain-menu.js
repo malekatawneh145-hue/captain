@@ -3,6 +3,8 @@
 (function () {
   if (window.__cm) return; window.__cm = 1;
   var PHONE = '+962781972621';
+  // رقم الدعم بينقرا من الإعدادات (بيتغير من لوحة الأدمن)
+  setTimeout(function () { var c = window._sb; if (c) c.from('app_config').select('value').eq('key', 'support_phone').maybeSingle().then(function (r) { if (r.data && r.data.value) PHONE = r.data.value; }); }, 3000);
   var uid = null, cap = {}, bal = 0;
 
   var css = '' +
@@ -75,7 +77,7 @@
       '<button class="fab" aria-label="فتح القائمة"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>' +
       '<div class="scrim"></div>' +
       '<aside class="drawer"><div class="head"><div class="avatar"></div><div class="name"></div></div>' +
-      '<nav></nav><button class="logout">تسجيل خروج</button></aside>' +
+      '<nav></nav><button class="logout">تسجيل خروج</button><a href="terms.html" style="display:block;text-align:center;margin-top:12px;color:var(--muted);font-size:13px">شروط الاستخدام والخصوصية</a></aside>' +
       '<div class="pn"><div class="bar"><button class="back">رجوع</button><h2></h2></div><div class="pb"></div></div>' +
       '<div class="sheet"><h2>خدمة العملاء</h2>' +
       '<a class="act wa" target="_blank" rel="noopener" href="https://wa.me/' + PHONE.replace(/\D/g, '') + '">واتساب  ' + PHONE + '</a>' +
