@@ -168,7 +168,8 @@ window.rideHome = async function (sb, driver) {
     var started = t.status === 'started';
     waitTrip(started ? t.trip_id : null, t.price == null, t.meter_km);
     add(p, 'div', (started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')) +
-      ' | الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س'), 'rcard');
+      ' | الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س') +
+      (t.promo_code ? ' | 🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' ل.س والباقي على التطبيق' : ' (بينحسب آخر الرحلة)') : ''), 'rcard');
     var boxes = add(p, 'div', '', 'rrow');
     boxes.style.marginTop = '10px';
     [['الوقت', 'rmin'], ['المسافة', 'rkm']].forEach(function (x) {
@@ -191,7 +192,7 @@ window.rideHome = async function (sb, driver) {
       var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id), p_km: meterKm(t.trip_id) });
       ping('ride');
       if (r.error) { btn.disabled = false; return showBill(r.error.message); }
-      if (step[1] === 'finished') { curTrip = null; waitDone(t.trip_id, r.data != null ? r.data : t.price); }
+      if (step[1] === 'finished') { curTrip = null; waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
       refresh();
     };
     if (t.status === 'coming' || t.status === 'arrived') {
@@ -367,11 +368,11 @@ window.rideHome = async function (sb, driver) {
     box.style.display = i && meter ? 'block' : 'none';
     awake();
   };
-  window.waitDone = function (i, price) {
+  window.waitDone = function (i, price, promo) {
     waitTrip(null);
     try { localStorage.removeItem('wait_' + i); localStorage.removeItem('km_' + i); } catch (e) {}
     // السعر النهائي من السيرفر (فيه الوقوف، ولطلبات العداد فيه الكيلومترات)
-    if (price != null) showBill('المبلغ المطلوب: ' + Number(price) + ' ل.س');
+    if (price != null) showBill('المبلغ المطلوب من الزبون: ' + Number(price) + ' ل.س' + (promo ? '\n🎟️ الزبون استعمل كود خصم، الفرق على حساب التطبيق' : ''));
   };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) awake(); });
   // متابعة موقع وحدة للتطبيق كله (متابعتين بنفس الوقت ممكن الثانية ما يوصلها موقع إذا الكابتن واقف)
@@ -401,7 +402,7 @@ function showBill(text) {
   var card = document.createElement('div');
   card.style.cssText = 'font:600 17px Cairo,sans-serif;background:#fff;color:#222;border-radius:16px;padding:24px;width:80%;text-align:center;direction:rtl';
   var p = document.createElement('p');
-  p.textContent = text;
+  p.textContent = text; p.style.whiteSpace = 'pre-line';
   var ok = document.createElement('button');
   ok.textContent = 'تم';
   ok.style.cssText = 'width:100%;padding:12px;border:0;border-radius:10px;background:#C9483F;color:#fff;font:700 16px Cairo,sans-serif';
