@@ -94,7 +94,7 @@
   }
 
   async function ensureProfile(user) {
-    var r = await sb.from('drivers').select('id').eq('id', user.id).maybeSingle();
+    var r = await sb.from('drivers').select('id').eq('auth_id', user.id).maybeSingle();
     if (r.data) return true;
     var m = user.user_metadata || {};
     if (m.role !== 'driver') { window.lastErr = 'role=' + m.role; return false; }
@@ -138,7 +138,7 @@
         var p3 = await uploadDoc(u.id, 'vehicle', 'f3');
         var up = await sb.from('drivers').update({
           id_url: p1, license_url: p2, vehicle_url: p3
-        }).eq('id', u.id);
+        }).eq('auth_id', u.id);
         if (up.error) throw up.error;
         home();
       } catch (e) {
@@ -187,7 +187,7 @@
       msgScreen('حساب غير مسجل ككابتن', 'هذا الحساب مش مسجل ككابتن.<br><small>' + (window.lastErr || '') + '</small>', '#fff');
       return;
     }
-    var d = (await sb.from('drivers').select('*').eq('id', u.id).single()).data;
+    var d = (await sb.from('drivers').select('*').eq('auth_id', u.id).single()).data;
     if (d.approval === 'approved') {
       var s = document.createElement('script'); s.src = 'ride.js?v=8'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
     } else if (d.approval === 'suspended') {
