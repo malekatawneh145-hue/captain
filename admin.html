@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lwlnavdeagdosnmbjiyr.supabase.co https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data: https://tiles.openfreemap.org; connect-src 'self' https://lwlnavdeagdosnmbjiyr.supabase.co wss://lwlnavdeagdosnmbjiyr.supabase.co https://tiles.openfreemap.org https://router.project-osrm.org https://nominatim.openstreetmap.org; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"><script>if(window.top!==window.self){try{window.top.location=window.self.location}catch(e){document.documentElement.style.display="none"}}</script><script src="errlog.js?v=1" data-app="admin"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#121614">
+<meta name="theme-color" content="#121614"><link rel="manifest" href="admin-manifest.json?v=2"><link rel="icon" href="admin-192.png?v=2"><link rel="apple-touch-icon" href="admin-192.png?v=2"><meta name="apple-mobile-web-app-title" content="Yalla Admin">
 <title>لوحة الإدارة - يلا توصيله</title>
 <link rel="icon" href="icon-192.png">
 <style>
@@ -39,7 +39,7 @@ label.f{display:block;color:var(--muted);font-size:13px;margin-top:6px}
 </head>
 <body>
 <div id="app"></div>
-<script src="vendor/supabase.js"></script>
+<script src="vendor/supabase.js"></script><script src="routemap.js?v=2"></script>
 <script>
 var sb = supabase.createClient('https://lwlnavdeagdosnmbjiyr.supabase.co', 'sb_publishable_ypeV9zEHKCUhDEq2_EmLqA_qVZxtlRY');
 var app = document.getElementById('app'), body, tab = 'home', auto = null;
@@ -157,9 +157,10 @@ var PAGES = {
     body.innerHTML = '';
     h('h3', 'اليوم');
     var t = h('div', null, 'tiles');
-    [['الطلبات', d.today.orders], ['رحلات منتهية', d.today.finished], ['ملغاة', d.today.cancelled], ['الدخل', money(d.today.revenue)],
+    [['الطلبات', d.today.orders], ['رحلات منتهية', d.today.finished], ['ملغاة', d.today.cancelled], ['الدخل (عمولتك ' + d.commission_percent + '%)', money(d.today.commission != null ? d.today.commission : Math.round(d.today.revenue * d.commission_percent / 100)), 'قيمة الرحلات: ' + money(d.today.revenue)],
      ['كباتن متصلين هلأ', d.online_drivers], ['كباتن بانتظار الموافقة', d.pending_drivers]].forEach(function (x) {
       var b = h('div', x[0], 'tile', t); h('b', String(x[1]), null, b);
+      if (x[2]) { var sm = h('div', x[2], 'mut', b); sm.style.fontSize = '12px'; }
     });
     if (d.pending_drivers > 0) {
       var go = h('button', '⏳ في ' + d.pending_drivers + ' كابتن بانتظار موافقتك', 'p');
@@ -174,7 +175,7 @@ var PAGES = {
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'orders-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
     };
     h('a', '📞 طلب بالتلفون لزبون ما معه تطبيق', 'sm', body).href = '../yalatawseela/';
-    h('p', 'افتح تطبيق الزبون بحساب الإدارة، حدد المكان، ومن "تفاصيل الطلب" اختار "الطلب لشخص ثاني" واكتب اسمه ورقمه.', 'mut');
+    h('p', 'افتح تطبيق الزبون بحساب الإدارة، حدد المكان، واكبس "ملاحظة للكابتن أو طلب لشخص ثاني"، واختار "الطلب لشخص تاني" واكتب اسمه ورقمه.', 'mut');
     h('h3', 'شغّال هلأ (' + d.live.length + ')');
     if (!d.live.length) h('p', 'ما في طلبات شغّالة', 'mut');
     d.live.forEach(function (o) { orderCard(o, true); });
@@ -303,7 +304,7 @@ var PAGES = {
     if (!window.L) {
       await new Promise(function (ok) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/leaflet.css'; document.head.appendChild(l); var sc = document.createElement('script'); sc.src = 'vendor/leaflet.js'; sc.onload = ok; document.head.appendChild(sc); });
     }
-    var m = L.map(box).setView([33.5138, 36.2765], 12);
+    var m = L.map(box).fitBounds([[32.3, 35.6], [37.35, 42.4]]); m.attributionControl.setPrefix(false);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     var layer = L.layerGroup().addTo(m), first = true;
     async function paint() {
@@ -461,12 +462,42 @@ var PAGES = {
   }
 };
 
+// اسم المكان الحقيقي بدل "موقعي الحالي" (للطلبات القديمة): من الإحداثيات، طلب واحد بالثانية، وبينحفظ
+var placeQ = [], placeBusy = false;
+function placeLabel(el, name, lat, lng) {
+  name = (name || '').trim();
+  if (name && !/^(موقعي الحالي|موقعك الحالي|موقعي|مكان ع(لى)? الخريطة)$/.test(name)) { el.textContent = name; return; }
+  if (lat == null || lng == null) { el.textContent = name || '-'; return; }
+  var k = 'pl_' + (+lat).toFixed(4) + ',' + (+lng).toFixed(4), c = null;
+  try { c = localStorage.getItem(k); } catch (e) {}
+  if (c) { el.textContent = c; return; }
+  el.textContent = (+lat).toFixed(4) + ', ' + (+lng).toFixed(4);
+  placeQ.push({ el: el, k: k, lat: lat, lng: lng }); pump();
+}
+function pump() {
+  if (placeBusy || !placeQ.length) return; placeBusy = true;
+  var x = placeQ.shift();
+  fetch('https://nominatim.openstreetmap.org/reverse?format=json&accept-language=ar&zoom=16&lat=' + x.lat + '&lon=' + x.lng).then(function (r) { return r.json(); }).then(function (j) {
+    var a = (j && j.address) || {};
+    var parts = [a.road, a.neighbourhood || a.suburb || a.quarter, a.city || a.town || a.village || a.county].filter(function (v, i, arr) { return v && arr.indexOf(v) === i; }).slice(-2);
+    var n = parts.join('، ') || (j && j.display_name ? j.display_name.split(',').slice(0, 2).join('،') : '');
+    if (n) { x.el.textContent = n; try { localStorage.setItem(x.k, n); } catch (e) {} }
+  }).catch(function () {}).then(function () { setTimeout(function () { placeBusy = false; pump(); }, 1100); });
+}
+
 function orderCard(o, live) {
   var c = h('div', null, 'card');
   var top = h('div', null, 'row', c);
   tag(o.status, top);
   h('b', o.price == null ? 'حسب الاتفاق' : money(o.price), null, top).style.color = 'var(--gold)';
-  h('div', '🟢 ' + (o.pickup_name || '-') + '  ←  🔴 ' + (o.dest_name || '-'), null, c);
+  var ft = h('div', '', null, c), fromT = document.createElement('span'), toT = document.createElement('span');
+  ft.append('🟢 ', fromT, '  ←  🔴 ', toT);
+  placeLabel(fromT, o.pickup_name, o.pickup_lat, o.pickup_lng);
+  placeLabel(toT, o.dest_name, o.dest_lat, o.dest_lng);
+  if (o.trip_id && o.status === 'finished' && window.showRouteMap) {
+    var rb = h('button', '🗺️ الطريق', 'sm', c);
+    rb.onclick = function () { rb.remove(); var mb = document.createElement('div'); c.appendChild(mb); showRouteMap(mb, o.trip_id, sb); };
+  }
   h('div', 'الزبون: ' + (o.customer || '-') + (live && o.customer_phone ? ' (' + o.customer_phone + ')' : '') +
     ' · الكابتن: ' + (o.driver || '-') + (live && o.driver_phone ? ' (' + o.driver_phone + ')' : '') + ' · ' + when(o.at), 'mut', c);
   if (o.cancel_reason) h('div', 'سبب الإلغاء: ' + o.cancel_reason, 'mut', c).style.color = '#ff9c9c';
@@ -525,5 +556,6 @@ async function driverCard(d, st, pct) {
 
 sb.auth.getSession().then(function (r) { r.data.session ? start() : login(); });
 </script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
