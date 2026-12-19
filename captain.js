@@ -1,5 +1,5 @@
 (function () {
-  var O = '#ff8800';
+  var O = '#C9483F';
   var css = 'body{direction:rtl;font-family:sans-serif}'
     + '#app{min-height:100vh;display:flex;align-items:center;justify-content:center}'
     + '#app .w{width:100%;max-width:420px;padding:24px;box-sizing:border-box}'
@@ -21,7 +21,7 @@
   }
 
   function login() {
-    view('🚖 كابتن يلا توصيله',
+    view('<span class="cap-logo">🚕</span>يلا توصيله · كابتن<span class="cap-tag">اشتغل بوقتك، واربح من كل مشوار</span>',
       inp('e', 'الإيميل', 'email') + inp('p', 'كلمة السر', 'password')
       + '<button class="p" id="go">دخول</button><button id="new">تسجيل كابتن جديد</button><button id="fg" style="border:none">نسيت كلمة السر؟</button>');
     $('go').onclick = async function () {
@@ -189,7 +189,7 @@
     }
     var d = (await sb.from('drivers').select('*').eq('auth_id', u.id).single()).data;
     if (d.approval === 'approved') {
-      var s = document.createElement('script'); s.src = 'ride.js?v=8'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
+      var s = document.createElement('script'); s.src = 'ride.js?v=10'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
     } else if (d.approval === 'suspended') {
       msgScreen('الحساب موقوف', 'تم إيقاف حسابك. تواصل مع الإدارة.', '#f66');
     } else if (!d.id_url || !d.license_url || !d.vehicle_url) {

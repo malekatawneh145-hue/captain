@@ -13,16 +13,25 @@ window.rideHome = async function (sb, driver) {
   root.dir = 'rtl';
   root.innerHTML =
     '<style>' +
-    '#ride{position:fixed;inset:0;z-index:9999;background:#111;color:#fff;display:flex;flex-direction:column;font-family:sans-serif}' +
-    '#rtop{display:flex;justify-content:space-between;align-items:center;padding:10px 14px}' +
-    '#rmap{flex:1;min-height:0;background:#ddd}' +
-    '#rpanel{padding:14px;max-height:55%;overflow:auto;background:#161616;border-radius:18px 18px 0 0}' +
-    '#ride button,#ride a.b{width:auto;margin:0;border:0;border-radius:22px;padding:10px 14px;background:#fff;color:#111;font-size:15px;text-decoration:none}' +
-    '#ride button.big{width:100%;background:#ffc107;padding:16px;margin-top:12px;font-weight:bold}' +
+    '#ride{position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-family:Cairo,sans-serif}' +
+    '#rtop{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px 70px}' +
+    '#rtop b{font-size:17px}' +
+    '#rmap{flex:1;min-height:0;background:#2a2320}' +
+    '#rpanel{padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:58%;overflow:auto;background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.4)}' +
+    '#ride button,#ride a.b{width:auto;margin:0;border:0;border-radius:14px;padding:10px 14px;background:var(--card2);color:var(--ink);font:700 15px Cairo,sans-serif;text-decoration:none;display:inline-flex;align-items:center;gap:6px}' +
+    '#ride #ronline{border-radius:999px;padding:8px 16px}' +
+    '#ride #rout{display:none}' +
+    '#ride button.big{width:100%;justify-content:center;background:var(--brand);color:#fff;padding:18px;margin-top:12px;font-size:18px}' +
     '.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}' +
-    '.rbox{flex:1;background:#2a2a2a;border-radius:14px;padding:10px;text-align:center}' +
-    '.rbox b{display:block;color:#ffc107;font-size:22px;margin-top:4px}' +
-    '.rcard{background:#2a2a2a;border-radius:14px;padding:12px;margin-top:10px;line-height:1.8}' +
+    '.rh{font-size:18px;margin-bottom:4px}' +
+    '.rbox{flex:1;background:var(--card2);border-radius:16px;padding:10px;text-align:center;color:var(--muted);font-size:13px}' +
+    '.rbox b{display:block;color:var(--gold);font-size:22px;margin-top:2px}' +
+    '.rcard{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px;line-height:1.9}' +
+    '.rprice{font-size:26px;font-weight:700;color:var(--gold)}' +
+    '.rmut{color:var(--muted);font-size:14px}' +
+    '.rpt{display:flex;gap:10px;align-items:flex-start}.rpt i{width:10px;height:10px;border-radius:50%;margin-top:10px;flex:none}' +
+    '.rpt.a i{background:var(--ok)}.rpt.b i{background:var(--brand)}' +
+    '#ride a.wa{background:#1FA855;color:#fff}' +
     '</style>' +
     '<div id="rtop"><b id="rname"></b><button id="ronline"></button><button id="rout">تسجيل الخروج</button></div>' +
     '<div id="rmap"></div><div id="rpanel">جاري التحميل...</div>';
@@ -102,7 +111,8 @@ window.rideHome = async function (sb, driver) {
     if (routed === key) return;
     clearRoute();
     routed = key;
-    goalMark = L.marker(goal).addTo(map);
+    goalMark = L.marker(goal, { icon: L.divIcon({ className: '', iconSize: [30, 40], iconAnchor: [15, 40],
+      html: '<svg width="30" height="40" viewBox="0 0 28 38"><path d="M14 1C7.4 1 2 6.4 2 13c0 9.2 12 24 12 24s12-14.8 12-24C26 6.4 20.6 1 14 1z" fill="#C9483F" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg>' }) }).addTo(map);
     if (!me) { map.setView(goal, 15); routed = null; return; }
     var pts = [me, goal], km = map.distance(me, goal) / 1000, min = null;
     try {
@@ -114,7 +124,7 @@ window.rideHome = async function (sb, driver) {
     } catch (e) {}
     if (routed !== key) return;
     if (line) map.removeLayer(line);
-    line = L.polyline(pts, { color: '#111', weight: 5 }).addTo(map);
+    line = L.polyline(pts, { color: '#C9483F', weight: 5 }).addTo(map);
     map.fitBounds(line.getBounds(), { padding: [30, 30] });
     if (q('rkm')) q('rkm').textContent = km.toFixed(1) + ' كم';
     if (q('rmin')) q('rmin').textContent = min === null ? '-' : min + ' دقيقة';
@@ -124,15 +134,15 @@ window.rideHome = async function (sb, driver) {
     var p = q('rpanel');
     p.innerHTML = '';
     var top = add(p, 'div', '', 'rrow');
-    add(top, 'b', t.name || 'زبون');
+    add(top, 'b', '👤 ' + (t.name || 'زبون'), 'rh');
     var links = add(top, 'div', '', 'rrow');
     var phone = String(t.phone || '').replace(/\D/g, '');
     if (phone) {
-      [['واتساب', 'https://wa.me/' + phone.replace(/^00/, '').replace(/^0/, '963')],
-       ['اتصال', 'tel:' + phone], ['رسالة', 'sms:' + phone]].forEach(function (x) {
+      [['💬 واتساب', 'https://wa.me/' + phone.replace(/^00/, '').replace(/^0/, '963')],
+       ['📞 اتصال', 'tel:' + phone]].forEach(function (x) {
         var a = add(links, 'a', x[0], 'b');
         a.href = x[1];
-        if (x[0] === 'واتساب') a.target = '_blank';
+        if (x[0] === '💬 واتساب') { a.target = '_blank'; a.classList.add('wa'); }
       });
     }
     var started = t.status === 'started';
@@ -148,7 +158,7 @@ window.rideHome = async function (sb, driver) {
     var lat = started ? t.dest_lat : t.pickup_lat, lng = started ? t.dest_lng : t.pickup_lng;
     clearRoute();
     if (lat != null && lng != null) {
-      var nav = add(boxes, 'a', '➤ ملاحة', 'b');
+      var nav = add(boxes, 'a', '🧭 ملاحة', 'b');
       nav.href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
       nav.target = '_blank';
       drawRoute([Number(lat), Number(lng)]);
@@ -156,7 +166,6 @@ window.rideHome = async function (sb, driver) {
     var step = t.status === 'coming' ? ['وصلت للزبون', 'arrived']
       : t.status === 'arrived' ? ['بدء الرحلة', 'started'] : ['إنهاء الرحلة', 'finished'];
     var btn = add(p, 'button', step[0], 'big');
-      setTimeout(function () { makeSwipe(btn); });
     btn.onclick = async function () {
       btn.disabled = true;
       var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id) });
@@ -171,13 +180,15 @@ window.rideHome = async function (sb, driver) {
     var p = q('rpanel');
     p.innerHTML = '';
     clearRoute();
-    add(p, 'b', list.length ? 'طلبات جديدة' : 'بانتظار الطلبات...');
+    add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : 'بانتظار طلبات قريبة... 🕐', 'rh');
     if (!me) add(p, 'div', 'فعّل الموقع لتشوف الطلبات القريبة منك بس', 'rcard');
     list.forEach(function (o) {
       var c = add(p, 'div', '', 'rcard');
-      add(c, 'div', 'من: ' + (o.pickup_name || '-'));
-      add(c, 'div', 'إلى: ' + (o.dest_name || '-'));
-      add(c, 'div', 'الأجرة: ' + (o.price == null ? '-' : o.price + ' ل.س'));
+      var hd = add(c, 'div', '', 'rrow');
+      add(hd, 'span', o.price == null ? 'بدون وجهة' : o.price + ' ل.س', 'rprice');
+      if (me && o.pickup_lat != null) add(hd, 'span', '📍 ' + (map.distance(me, [o.pickup_lat, o.pickup_lng]) / 1000).toFixed(1) + ' كم عنك', 'rmut');
+      var pa = add(c, 'div', '', 'rpt a'); add(pa, 'i'); add(pa, 'span', 'من: ' + (o.pickup_name || '-'));
+      var pb = add(c, 'div', '', 'rpt b'); add(pb, 'i'); add(pb, 'span', 'إلى: ' + (o.dest_name || '-'));
       var btn = add(c, 'button', 'قبول الرحلة', 'big');
       btn.onclick = async function () {
         btn.disabled = true;
