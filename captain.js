@@ -69,6 +69,25 @@
     };
   }
 
+  // حساب زبون بدّه يصير كابتن: معلومات السيارة، وبعدين بيكمّل متل التسجيل العادي (الأوراق والموافقة)
+  function becomeCaptain(u) {
+    var m = u.user_metadata || {};
+    view('سجّل ككابتن',
+      inp('fn', 'الاسم الأول') + inp('ln', 'الاسم الثاني') + inp('ph', 'رقم الهاتف', 'tel')
+      + inp('ct', 'نوع السيارة (مثال: تيوتا كورولا 2018)') + inp('pl', 'رقم اللوحة')
+      + '<button class="p" id="go">متابعة</button><button id="back">رجوع</button>');
+    $('fn').value = m.first_name || ''; $('ln').value = m.last_name || ''; $('ph').value = m.phone || '';
+    $('back').onclick = home;
+    $('go').onclick = async function () {
+      var d = { role: 'driver', first_name: $('fn').value.trim(), last_name: $('ln').value.trim(), phone: $('ph').value.trim(), car_type: $('ct').value.trim(), plate: $('pl').value.trim() };
+      if (!d.first_name || !d.last_name || !d.phone || !d.car_type || !d.plate) return msg('عبّي كل الحقول');
+      msg('جاري الحفظ...', true);
+      var r = await sb.auth.updateUser({ data: d });
+      if (r.error) return msg('ما زبط، جرّب كمان مرة');
+      home();
+    };
+  }
+
   function forgot() {
     view('نسيت كلمة السر',
       '<p style="text-align:center">اكتب إيميلك وبنبعتلك رابط</p>'
@@ -219,7 +238,15 @@
     var ok = await ensureProfile(u);
     if (!ok && await offlineStart()) return;
     if (!ok) {
-      msgScreen('حساب غير مسجل ككابتن', 'هذا الحساب مش مسجل ككابتن.<br><small>' + (window.lastErr || '') + '</small>', '#fff');
+      var isRole = /^role=/.test(window.lastErr || '');
+      msgScreen('هالحساب مش حساب كابتن', isRole ? 'إنت داخل بحساب زبون. فيك تسجّل ككابتن بنفس الحساب، أو تطلع وتدخل بحساب الكابتن.'
+        : 'ما قدرنا نجهّز حسابك ككابتن، جرّب كمان مرة أو تواصل مع خدمة العملاء.', '#fff');
+      if (isRole) {
+        var bc = document.createElement('button'); bc.className = 'p'; bc.textContent = 'سجّل ككابتن بهالحساب';
+        bc.onclick = function () { becomeCaptain(u); };
+        $('lo').parentNode.insertBefore(bc, $('lo'));
+        $('lo').textContent = 'ادخل بحساب ثاني';
+      }
       return;
     }
     var d = (await sb.from('drivers').select('*').eq('auth_id', u.id).single()).data;
