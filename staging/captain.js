@@ -190,17 +190,31 @@
     $('lo').onclick = function () { sb.auth.signOut(); };
   }
 
+  // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
+  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=17'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
+  async function offlineStart() {
+    var sess = (await sb.auth.getSession()).data.session;
+    var d = sess && cachedDriver(sess.user.id);
+    if (d) { startRide(d); return true; }
+    return false;
+  }
   async function home() {
-    var u = (await sb.auth.getUser()).data.user;
+    var gu = await Promise.race([sb.auth.getUser(), new Promise(function (ok) { setTimeout(function () { ok({ data: {}, error: { message: 'timeout' } }); }, 10000); })]);
+    var u = gu.data && gu.data.user;
+    if (!u && gu.error && (!navigator.onLine || /fetch|network|load failed|timeout/i.test(gu.error.message || '')) && await offlineStart()) return;
     if (!u) return login();
     var ok = await ensureProfile(u);
+    if (!ok && await offlineStart()) return;
     if (!ok) {
       msgScreen('حساب غير مسجل ككابتن', 'هذا الحساب مش مسجل ككابتن.<br><small>' + (window.lastErr || '') + '</small>', '#fff');
       return;
     }
     var d = (await sb.from('drivers').select('*').eq('auth_id', u.id).single()).data;
+    if (!d && await offlineStart()) return;
+    try { localStorage.setItem('cap_driver', JSON.stringify(d && d.approval === 'approved' ? d : null)); } catch (e) {}
     if (d.approval === 'approved') {
-      var s = document.createElement('script'); s.src = 'ride.js?v=16'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
+      startRide(d);
     } else if (d.approval === 'suspended') {
       msgScreen('الحساب موقوف', 'تم إيقاف حسابك. تواصل مع الإدارة.', '#f66');
     } else if (!d.id_url || !d.license_url || !d.vehicle_url) {
