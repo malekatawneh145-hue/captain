@@ -165,6 +165,7 @@ window.rideHome = async function (sb, driver) {
   };
   load('script', { src: 'map.js?v=4' }).then(function () { niceMap(map, load); });
 
+  window.capGpsChanged = function () { shown = null; refresh(); };
   onCaptainPos(function (p) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
@@ -272,7 +273,7 @@ window.rideHome = async function (sb, driver) {
     // كل معلومة بسطر لحالها (بدل سطر واحد مفصول بـ |)
     var info = add(p, 'div', '', 'rcard');
     add(info, 'div', started ? '🏁 الوجهة: ' + (t.dest_name || '-') : '📍 مكان الزبون: ' + (t.pickup_name || '-')).style.fontWeight = '800';
-    add(info, 'div', '💰 الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س'));
+    if (!started) add(info, 'div', '💰 الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س')); // وقت الرحلة الأجرة بلوحة العداد تحت (ومشان زر الإنهاء يضل بالشاشة)
     if (t.promo_code) add(info, 'div', '🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' ل.س والباقي على التطبيق' : ' (بينحسب آخر الرحلة)'), 'rmut');
     if (!started) addExtras(info, t); // وقت الرحلة منخفف الشاشة مشان يبيّن العداد وزر الإنهاء
     if (window.ylChat && t.trip_id) {
@@ -438,8 +439,20 @@ window.rideHome = async function (sb, driver) {
     var p = q('rpanel');
     p.innerHTML = '';
     clearRoute();
-    add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : 'بانتظار طلبات قريبة... 🕐', 'rh');
-    if (!me) add(p, 'div', 'فعّل الموقع لتشوف الطلبات القريبة منك بس', 'rcard');
+    add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : (!me && window.capGpsErr === 1 ? 'ما رح توصلك طلبات هلأ' : 'بانتظار طلبات قريبة... 🕐'), 'rh');
+    if (!me) {
+      // بدون موقع ما بيوصل الكابتن ولا طلب (الطلبات بتروح للأقرب): تنبيه واضح وزر محاولة
+      var gc = add(p, 'div', '', 'rcard');
+      if (window.capGpsErr === 1) {
+        add(gc, 'b', '📍 الموقع مسكّر').style.cssText = 'display:block;font-size:17px';
+        add(gc, 'div', 'بدون موقعك ما رح توصلك طلبات، لأنو الطلب بيروح لأقرب كابتن.');
+        add(gc, 'div', 'فعّله من: إعدادات الموبايل ← التطبيقات ← المتصفح ← الأذونات ← الموقع ← سماح', 'rmut');
+        var rt = add(gc, 'button', 'جرّب كمان مرة');
+        rt.type = 'button';
+        rt.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:800 15px Cairo,sans-serif';
+        rt.onclick = function () { window.capGpsErr = 0; if (window.capGps) capGps(true, true); shown = null; refresh(); };
+      } else add(gc, 'div', 'عم نحدد موقعك... 📡');
+    }
     list.forEach(function (o) {
       var c = add(p, 'div', '', 'rcard');
       var hd = add(c, 'div', '', 'rrow');
@@ -612,14 +625,17 @@ window.rideHome = async function (sb, driver) {
   window.onCaptainPos = function (f) { posListeners.push(f); if (lastPos) f(lastPos); };
   // توفير البطارية: GPS دقيق بس وهو متصل أو برحلة، وغير هيك موقع تقريبي
   var gpsId = null, gpsHigh = null;
-  window.capGps = function (high) {
-    if (!navigator.geolocation || high === gpsHigh) return;
+  window.capGps = function (high, force) {
+    if (!navigator.geolocation || (high === gpsHigh && !force)) return;
     gpsHigh = high;
     if (gpsId != null) navigator.geolocation.clearWatch(gpsId);
     gpsId = navigator.geolocation.watchPosition(function (p) {
-      pos = p.coords; lastPos = p; track(p);
+      pos = p.coords; lastPos = p; track(p); window.capGpsErr = 0;
       posListeners.forEach(function (f) { try { f(p); } catch (e) {} });
-    }, function () {}, high ? { enableHighAccuracy: true, maximumAge: 5000 } : { enableHighAccuracy: false, maximumAge: 120000 });
+    }, function (e) {
+      var was = window.capGpsErr; window.capGpsErr = e && e.code;
+      if (window.capGpsErr !== was && window.capGpsChanged) capGpsChanged();
+    }, high ? { enableHighAccuracy: true, maximumAge: 5000 } : { enableHighAccuracy: false, maximumAge: 120000 });
   };
   capGps(true);
   setInterval(function () {
