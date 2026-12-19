@@ -8,7 +8,7 @@
   var uid = null, cap = {}, bal = 0;
 
   var css = '' +
-  '#cm{--drawer:#221B18;--ink:#F6EFEA;--icon:#A99B93;--btn:#2C2420;--line:#3A302B;--accent:#E0A526;font-family:"Cairo",system-ui,Tahoma,sans-serif;direction:rtl;color:var(--ink)}' +
+  '#cm{--drawer:#1B201D;--ink:#F2F5F3;--icon:#9AA49E;--btn:#222824;--line:#2A312D;--accent:#3DDC84;font-family:"Cairo",system-ui,Tahoma,sans-serif;direction:rtl;color:var(--ink)}' +
   '#cm *{box-sizing:border-box}' +
   '#cm .fab{position:fixed;top:6px;right:12px;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#1b1e24;display:none;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;z-index:99990}' +
   '#cm .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:99991}' +
@@ -16,7 +16,7 @@
   '#cm .drawer{position:fixed;top:0;bottom:0;right:0;width:78%;max-width:360px;background:var(--drawer);z-index:99992;display:flex;flex-direction:column;padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(100%);transition:transform .28s ease}' +
   '#cm.open .drawer{transform:none}' +
   '#cm .head{display:flex;align-items:center;gap:14px;margin-bottom:26px}' +
-  '#cm .avatar{width:62px;height:62px;border-radius:50%;background:#2C2420;overflow:hidden;flex:none;display:grid;place-items:center}' +
+  '#cm .avatar{width:62px;height:62px;border-radius:50%;background:#222824;overflow:hidden;flex:none;display:grid;place-items:center}' +
   '#cm .avatar img{width:100%;height:100%;object-fit:cover}' +
   '#cm .name{font-size:19px;font-weight:700;line-height:1.3}' +
   '#cm nav{display:flex;flex-direction:column;overflow-y:auto;flex:1}' +
@@ -27,6 +27,7 @@
   '#cm .sheet{position:fixed;left:0;right:0;bottom:0;background:var(--drawer);z-index:99994;border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .25s ease}' +
   '#cm .sheet.show{transform:none}' +
   '#cm .sheet h2{margin:0 0 14px;font-size:18px}' +
+  '#cm .act.dk{background:#2A312D;color:#F2F5F3;border:1px solid #3a433e}' +
   '#cm .act{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;margin-top:10px;border-radius:14px;font:inherit;font-weight:700;font-size:17px;text-decoration:none;color:#fff;border:0;cursor:pointer}' +
   '#cm .wa{background:#1fa855}#cm .call{background:#2f6fe0}#cm .gold{background:var(--accent);color:#111}' +
   '#cm .toast{position:fixed;left:50%;top:80px;transform:translate(-50%,-20px);background:var(--drawer);color:var(--ink);padding:10px 18px;border-radius:12px;font-size:15px;opacity:0;transition:.25s;z-index:99996;pointer-events:none;white-space:nowrap}' +
@@ -38,8 +39,8 @@
   '#cm .back{background:var(--btn);color:var(--ink);border:0;border-radius:12px;padding:8px 14px;font:inherit;cursor:pointer}' +
   '#cm .pb{overflow-y:auto;flex:1}' +
   '#cm label{display:block;margin:12px 0 6px;font-size:14px;color:var(--icon)}' +
-  '#cm input[type=text],#cm input[type=email],#cm input[type=tel]{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#2C2420;color:var(--ink);font:inherit;font-size:16px}' +
-  '#cm .card{background:#2C2420;border-radius:14px;padding:14px;margin-bottom:10px}' +
+  '#cm input[type=text],#cm input[type=email],#cm input[type=tel]{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#222824;color:var(--ink);font:inherit;font-size:16px}' +
+  '#cm .card{background:#222824;border-radius:14px;padding:14px;margin-bottom:10px}' +
   '#cm .row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}' +
   '#cm .big{font-size:38px;font-weight:700;color:var(--accent);margin:6px 0 14px}' +
   '#cm .mut{color:var(--icon);font-size:14px}' +
@@ -58,7 +59,7 @@
   };
   var items = [
     ['user','الملف الشخصي','profile'], ['trips','الرحلات السابقة','trips'], ['docs','المستندات','docs'],
-    ['invite','رمز الدعوة','invite'], ['settings','الإعدادات','settings'], ['profit','الأرباح','profit'],
+    ['invite','رمز الدعوة','invite'], ['settings','الإعدادات والسيارة','settings'], ['profit','الأرباح','profit'],
     ['wallet','المحفظة','wallet'], ['support','خدمة العملاء','support'], ['bell','الإشعارات','notifications']
   ];
   var userSvg = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7f8aa3" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
@@ -216,8 +217,60 @@
         function box(t, s, c) { return '<div class="card"><div class="mut">' + t + '</div><div class="big" style="margin:4px 0">' + money(s) + ' ل.س</div><div class="mut">' + (c || 0) + ' رحلة</div></div>'; }
         pb.innerHTML = box('اليوم', e.today_sum, e.today_cnt) + box('آخر 7 أيام', e.week_sum, e.week_cnt) +
           box('هالشهر', e.month_sum, e.month_cnt) + box('المجموع الكلي', e.all_sum, e.all_cnt);
+        // كشف الأسبوع: كل يوم لحال
+        var t = await sb().rpc('my_driver_trips'), days = {};
+        (t.data || []).forEach(function (x) {
+          if (x.status !== 'finished' || Date.now() - new Date(x.at) > 7 * 864e5) return;
+          var k = new Date(x.at).toLocaleDateString('ar-SY', { weekday: 'long', day: 'numeric', month: 'numeric' });
+          days[k] = days[k] || { n: 0, s: 0 }; days[k].n++; days[k].s += +x.price || 0;
+        });
+        var ks = Object.keys(days);
+        pb.innerHTML += '<div class="card"><b>كشف آخر 7 أيام</b>' + (ks.length ? ks.map(function (k) { return '<div class="row"><span>' + k + '<div class="mut">' + days[k].n + ' رحلة</div></span><b>' + money(days[k].s) + ' ل.س</b></div>'; }).join('') : '<div class="mut">ما في رحلات منتهية بآخر أسبوع</div>') + '</div>';
       },
-      settings: function () { openPanel('الإعدادات', '<div class="mut">قريباً</div>'); }
+      settings: async function () {
+        openPanel('الإعدادات', '<div class="mut">جاري التحميل...</div>');
+        var r = await sb().rpc('my_car'); var c = r.data || {};
+        var home = c.home_until && new Date(c.home_until) > new Date();
+        pb.innerHTML =
+          '<div class="card"><b>رايح عالبيت</b><div class="mut" style="margin:6px 0">بتوصلك بس الطلبات اللي وجهتها بتقرّبك من بيتك (لمدة ساعتين).</div>' +
+          (home ? '<div style="margin:6px 0;color:#3DDC84">شغّال لحد ' + new Date(c.home_until).toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' }) + '</div><button class="act dk" id="cmHomeOff">وقّف "رايح عالبيت"</button>'
+            : '<button class="act gold" id="cmHomeOn">' + (c.home_lat != null ? 'شغّل (لبيتي المحفوظ)' : 'شغّل (موقعي هلأ هو البيت)') + '</button>' +
+              (c.home_lat != null ? '<button class="act dk" id="cmHomeSet" style="margin-top:8px">موقعي هلأ هو البيت</button>' : '')) + '</div>' +
+          '<div class="card"><b>سيارتي</b>' +
+          '<label>نوع السيارة</label><input type="text" id="cmCt" maxlength="40" value="' + esc(c.type && c.type !== '-' ? c.type : '') + '">' +
+          '<label>اللون</label><input type="text" id="cmCc" maxlength="30" value="' + esc(c.color && c.color !== '-' ? c.color : '') + '">' +
+          '<label>رقم اللوحة</label><input type="text" id="cmCp" maxlength="20" value="' + esc(c.plate && c.plate !== '-' ? c.plate : '') + '">' +
+          '<button class="act gold" id="cmCar">حفظ السيارة</button></div>' +
+          '<div class="card"><b>شكوى أو مشكلة</b><textarea id="cmCo" maxlength="1000" placeholder="احكيلنا شو صار" style="width:100%;min-height:80px;margin-top:8px;box-sizing:border-box;background:var(--btn);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit"></textarea>' +
+          '<button class="act dk" id="cmCoSend">إرسال</button></div>' +
+          '<button id="cmDel" style="display:block;margin:22px auto;border:0;background:none;color:#ff8a8a;font:700 14px Cairo,sans-serif;text-decoration:underline">حذف حسابي</button>';
+        function here() { return new Promise(function (ok) { navigator.geolocation ? navigator.geolocation.getCurrentPosition(function (p) { ok([p.coords.latitude, p.coords.longitude]); }, function () { ok(null); }, { timeout: 10000 }) : ok(null); }); }
+        async function goHome(useSaved) {
+          var ll = useSaved && c.home_lat != null ? [c.home_lat, c.home_lng] : await here();
+          if (!ll) return say('فعّل الموقع أول');
+          var x = await sb().rpc('set_going_home', { p_on: true, p_lat: ll[0], p_lng: ll[1] });
+          say(x.error ? 'ما زبط، جرّب كمان مرة' : 'شغّال: رايح عالبيت 🏠'); pages.settings();
+        }
+        if ($('#cmHomeOn')) $('#cmHomeOn').onclick = function () { goHome(true); };
+        if ($('#cmHomeSet')) $('#cmHomeSet').onclick = function () { goHome(false); };
+        if ($('#cmHomeOff')) $('#cmHomeOff').onclick = async function () { await sb().rpc('set_going_home', { p_on: false }); say('رجعت تستلم كل الطلبات'); pages.settings(); };
+        $('#cmCar').onclick = async function () {
+          var x = await sb().rpc('update_my_car', { p_type: $('#cmCt').value, p_color: $('#cmCc').value, p_plate: $('#cmCp').value });
+          say(x.error ? (/missing/.test(x.error.message) ? 'اكتب نوع السيارة ورقم اللوحة' : 'ما انحفظ، جرّب كمان مرة') : 'انحفظت معلومات السيارة ✅');
+        };
+        $('#cmCoSend').onclick = async function () {
+          var t = $('#cmCo').value.trim(); if (t.length < 5) return say('اكتب شوي تفاصيل');
+          var x = await sb().rpc('send_complaint', { p_app: 'captain', p_kind: 'من الكابتن', p_body: t, p_trip: null });
+          if (x.error) return say(/too_many/.test(x.error.message) ? 'بعتت كثير اليوم، اتصل بخدمة العملاء' : 'ما انبعتت');
+          $('#cmCo').value = ''; say('وصلتنا ✅ رقمها ' + x.data);
+        };
+        $('#cmDel').onclick = async function () {
+          if (!confirm('أكيد بدك تحذف حسابك؟ حسابك بيتوقف هلأ ومنمسح معلوماتك خلال 30 يوم.')) return;
+          var x = await sb().rpc('request_account_deletion', { p_app: 'captain', p_reason: null });
+          if (x.error) return say('ما زبط، جرّب كمان مرة');
+          await sb().auth.signOut(); alert('انحذف حسابك.'); location.reload();
+        };
+      }
     };
 
     fab.onclick = function () { setOpen(!root.classList.contains('open')); load(); };
