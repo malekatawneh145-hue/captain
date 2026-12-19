@@ -20,6 +20,7 @@ input,select,button{width:100%;padding:11px 12px;margin:5px 0;border-radius:12px
 button{cursor:pointer;font-weight:800}
 button.p{background:var(--brand);border:0}
 button.sm{width:auto;padding:6px 12px;font-size:13px;margin:4px 0 0 6px}
+a.sm{display:inline-block;padding:6px 12px;font:800 13px Cairo,sans-serif;margin:4px 0 0 6px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);text-decoration:none}
 .ok{background:var(--ok)!important;border:0}.no{background:#8b2020!important;border:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:10px 0}
@@ -52,7 +53,7 @@ function h(tag, text, cls, parent) {
   return e;
 }
 function money(n) { return Math.round(Number(n) || 0).toLocaleString('en') + ' ل.س'; }
-function when(t) { return new Date(t).toLocaleString('ar-SY', { dateStyle: 'short', timeStyle: 'short' }); }
+function when(t) { return new Date(t).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' }); }
 function tag(s, parent) { return h('span', ST[s] || s, 'tag t-' + s, parent); }
 
 function login(note) {
@@ -174,7 +175,7 @@ var PAGES = {
       var csv = '\ufeff' + rows.map(function (r) { return r.map(function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'orders-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
     };
-    h('a', '📞 طلب بالتلفون لزبون ما معه تطبيق', 'sm', body).href = '../yalatawseela/';
+    h('a', '📞 طلب لزبون بالتلفون', 'sm', body).href = '../yalatawseela/';
     h('p', 'افتح تطبيق الزبون بحساب الإدارة، حدد المكان، واكبس "ملاحظة للكابتن أو طلب لشخص ثاني"، واختار "الطلب لشخص تاني" واكتب اسمه ورقمه.', 'mut');
     h('h3', 'شغّال هلأ (' + d.live.length + ')');
     if (!d.live.length) h('p', 'ما في طلبات شغّالة', 'mut');

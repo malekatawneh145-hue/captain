@@ -226,14 +226,14 @@
         var tl = { topup: 'دفعة للمكتب', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة' };
         pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + ' ل.س</div>' +
           ((r.data || []).map(function (t) {
-            return '<div class="row"><span>' + (tl[t.type] || t.type) + '<div class="mut">' + new Date(t.created_at).toLocaleDateString('ar-SY') + '</div></span><b style="color:' + (t.amount < 0 ? '#ff6b6b' : '#4cd47a') + '">' + money(t.amount) + '</b></div>';
+            return '<div class="row"><span>' + (tl[t.type] || t.type) + '<div class="mut">' + new Date(t.created_at).toLocaleDateString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn')) + '</div></span><b style="color:' + (t.amount < 0 ? '#ff6b6b' : '#4cd47a') + '">' + money(t.amount) + '</b></div>';
           }).join('') || '<div class="mut">ما في عمليات بعد</div>');
       },
       notifications: async function () {
         openPanel('الإشعارات', '<div class="mut">جاري التحميل...</div>');
         var r = await sb().from('notifications').select('*').order('created_at', { ascending: false }).limit(40);
         pb.innerHTML = (r.data || []).map(function (n) {
-          return '<div class="card"><b>' + esc(n.title) + '</b><div style="margin-top:4px">' + esc(n.body) + '</div><div class="mut" style="margin-top:6px">' + new Date(n.created_at).toLocaleString('ar-SY') + '</div></div>';
+          return '<div class="card"><b>' + esc(n.title) + '</b><div style="margin-top:4px">' + esc(n.body) + '</div><div class="mut" style="margin-top:6px">' + new Date(n.created_at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn')) + '</div></div>';
         }).join('') || '<div class="mut">ما في إشعارات</div>';
         sb().from('notifications').update({ is_read: true }).eq('captain_id', uid).eq('is_read', false).then(function () {});
       },
@@ -246,7 +246,7 @@
         pb.innerHTML = list.map(function (t, i) {
           return '<div class="card" data-i="' + i + '"' + (t.status === 'finished' ? ' style="cursor:pointer"' : '') + '><div class="row" style="padding-top:0"><b>' + esc(t.customer || 'زبون') + '</b><b style="color:var(--accent)">' + (t.price == null ? '-' : money(t.price) + ' ل.س') + '</b></div>' +
             '<div style="margin-top:8px">من: ' + esc(t.pickup_name || '-') + '</div><div>إلى: ' + esc(t.dest_name || '-') + '</div>' +
-            '<div class="mut" style="margin-top:6px">' + new Date(t.at).toLocaleString('ar-SY') + ' · ' + (st[t.status] || esc(t.status)) + (t.status === 'finished' ? ' · اكبس لتشوف الطريق' : '') + '</div></div>';
+            '<div class="mut" style="margin-top:6px">' + new Date(t.at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn')) + ' · ' + (st[t.status] || esc(t.status)) + (t.status === 'finished' ? ' · اكبس لتشوف الطريق' : '') + '</div></div>';
         }).join('') || '<div class="mut">ما في رحلات لسا</div>';
         // اكبس على رحلة منتهية: خريطة الطريق والمسافة والوقت
         Array.prototype.forEach.call(pb.querySelectorAll('.card[data-i]'), function (c) {
@@ -274,7 +274,7 @@
         var t = await sb().rpc('my_driver_trips'), days = {};
         (t.data || []).forEach(function (x) {
           if (x.status !== 'finished' || Date.now() - new Date(x.at) > 7 * 864e5) return;
-          var k = new Date(x.at).toLocaleDateString('ar-SY', { weekday: 'long', day: 'numeric', month: 'numeric' });
+          var k = new Date(x.at).toLocaleDateString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'numeric' });
           days[k] = days[k] || { n: 0, s: 0 }; days[k].n++; days[k].s += +x.price || 0;
         });
         var ks = Object.keys(days);
@@ -298,7 +298,7 @@
         var home = c.home_until && new Date(c.home_until) > new Date();
         pb.innerHTML =
           '<div class="card"><b>رايح عالبيت</b><div class="mut" style="margin:6px 0">بتوصلك بس الطلبات اللي وجهتها بتقرّبك من بيتك (لمدة ساعتين).</div>' +
-          (home ? '<div style="margin:6px 0;color:#3DDC84">شغّال لحد ' + new Date(c.home_until).toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit' }) + '</div><button class="act dk" id="cmHomeOff">وقّف "رايح عالبيت"</button>'
+          (home ? '<div style="margin:6px 0;color:#3DDC84">شغّال لحد ' + new Date(c.home_until).toLocaleTimeString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { hour: '2-digit', minute: '2-digit' }) + '</div><button class="act dk" id="cmHomeOff">وقّف "رايح عالبيت"</button>'
             : '<button class="act gold" id="cmHomeOn">' + (c.home_lat != null ? 'شغّل (لبيتي المحفوظ)' : 'شغّل (موقعي هلأ هو البيت)') + '</button>' +
               (c.home_lat != null ? '<button class="act dk" id="cmHomeSet" style="margin-top:8px">موقعي هلأ هو البيت</button>' : '')) + '</div>' +
           '<div class="card"><b>سيارتي</b>' +
