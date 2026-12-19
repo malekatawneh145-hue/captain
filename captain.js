@@ -99,7 +99,7 @@
     var m = user.user_metadata || {};
     if (m.role !== 'driver') { window.lastErr = 'role=' + m.role; return false; }
     var ins = await sb.from('drivers').insert({
-      id: user.id, first_name: m.first_name, last_name: m.last_name,
+      id: user.id, auth_id: user.id, first_name: m.first_name, last_name: m.last_name,
       phone: m.phone, car_type: m.car_type, plate: m.plate
     });
     window.lastErr = ins.error ? ins.error.message : null; return !ins.error;
@@ -189,7 +189,7 @@
     }
     var d = (await sb.from('drivers').select('*').eq('id', u.id).single()).data;
     if (d.approval === 'approved') {
-      var s = document.createElement('script'); s.src = 'ride.js?v=4'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
+      var s = document.createElement('script'); s.src = 'ride.js?v=5'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
     } else if (d.approval === 'suspended') {
       msgScreen('الحساب موقوف', 'تم إيقاف حسابك. تواصل مع الإدارة.', '#f66');
     } else if (!d.id_url || !d.license_url || !d.vehicle_url) {

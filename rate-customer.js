@@ -29,7 +29,8 @@ window.showRate=function(d){
   bk.onclick=()=>{blocked=!blocked;bk.textContent=blocked?'✓ رح ينحظر':'⚠️ حظر العميل';};
   o.querySelector('.sk').onclick=()=>o.remove();
   o.querySelector('.sd').onclick=async()=>{
-    const r=await window._sb.from('captain_ratings').insert({customer_phone:cust.phone,stars:stars,note:o.querySelector('textarea').value,blocked:blocked});
+    const u=(await window._sb.auth.getUser()).data.user;
+    const r=await window._sb.from('captain_ratings').insert({captain_id:u&&u.id,customer_phone:cust.phone,stars:stars,note:o.querySelector('textarea').value,blocked:blocked});
     if(r.error) alert('ما انحفظ: '+r.error.message); else o.remove();
   };
   document.body.appendChild(o);

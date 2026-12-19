@@ -30,7 +30,7 @@ window.rideHome = async function (sb, driver) {
   var q = function (id) { return document.getElementById(id); };
   q('rname').textContent = 'أهلاً ' + (driver.first_name || driver.name || '') + ' 🚕';
 
-  var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true;
+  var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, curTrip = null;
   q('rout').onclick = async function () {
     alive = false;
     clearInterval(timer);
@@ -56,6 +56,7 @@ window.rideHome = async function (sb, driver) {
       if (!meMark) meMark = L.marker(me, { icon: L.divIcon({ className: 'carIc', html: '<div style=font-size:32px>🚗</div>', iconSize: [32, 32], iconAnchor: [16, 16] }) }).addTo(map);
       else meMark.setLatLng(me);
       if (first) { map.setView(me, 15); shown = null; refresh(); }
+      if (Date.now() - lastSent > 10000) { lastSent = Date.now(); sb.rpc('update_my_location', { p_lat: me[0], p_lng: me[1] }); }
     }, function () {}, { enableHighAccuracy: true });
   }
 
@@ -137,7 +138,7 @@ window.rideHome = async function (sb, driver) {
       btn.disabled = true;
       var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id) });
       if (r.error) { btn.disabled = false; return showBill(r.error.message); }
-      if (step[1] === 'finished') waitDone(t.trip_id, t.price);
+      if (step[1] === 'finished') { curTrip = null; waitDone(t.trip_id, t.price); }
       refresh();
     };
   }
@@ -160,7 +161,7 @@ window.rideHome = async function (sb, driver) {
         var r = await sb.rpc('accept_order', { p_order_id: o.id });
         if (r.error) {
           var m = r.error.message;
-          alert(m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m);
+          alert(m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m);
           shown = null;
         }
         refresh();
@@ -175,6 +176,8 @@ window.rideHome = async function (sb, driver) {
       var r = await sb.rpc('current_ride');
       if (r.error) throw r.error;
       var data = r.data, render = showRide;
+      if (data) curTrip = data.trip_id;
+      else if (curTrip) { curTrip = null; showBill('الزبون ألغى الرحلة ❌'); }
       if (!data) {
         var o = await sb.from('orders').select('*').eq('status', 'pending').order('created_at', { ascending: false }).limit(10);
         if (o.error) throw o.error;
