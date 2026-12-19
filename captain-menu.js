@@ -193,10 +193,28 @@
         pb.innerHTML = (r.data || []).map(function (n) {
           return '<div class="card"><b>' + esc(n.title) + '</b><div style="margin-top:4px">' + esc(n.body) + '</div><div class="mut" style="margin-top:6px">' + new Date(n.created_at).toLocaleString('ar-SY') + '</div></div>';
         }).join('') || '<div class="mut">ما في إشعارات</div>';
-        sb().from('notifications').update({ is_read: true }).eq('captain_id', uid).eq('is_read', false);
+        sb().from('notifications').update({ is_read: true }).eq('captain_id', uid).eq('is_read', false).then(function () {});
       },
-      trips: function () { openPanel('الرحلات السابقة', '<div class="mut">قريباً</div>'); },
-      profit: function () { openPanel('الأرباح', '<div class="mut">قريباً</div>'); },
+      trips: async function () {
+        openPanel('الرحلات السابقة', '<div class="mut">جاري التحميل...</div>');
+        var r = await sb().rpc('my_driver_trips');
+        if (r.error) { pb.innerHTML = '<div class="mut">ما قدرنا نجيب الرحلات: ' + esc(r.error.message) + '</div>'; return; }
+        var st = { coming: 'رايح للزبون', arrived: 'وصلت للزبون', started: 'بالرحلة', finished: 'منتهية ✅', cancelled: 'ملغاة ❌' };
+        pb.innerHTML = (r.data || []).map(function (t) {
+          return '<div class="card"><div class="row" style="padding-top:0"><b>' + esc(t.customer || 'زبون') + '</b><b style="color:var(--accent)">' + (t.price == null ? '-' : money(t.price) + ' ل.س') + '</b></div>' +
+            '<div style="margin-top:8px">من: ' + esc(t.pickup_name || '-') + '</div><div>إلى: ' + esc(t.dest_name || '-') + '</div>' +
+            '<div class="mut" style="margin-top:6px">' + new Date(t.at).toLocaleString('ar-SY') + ' · ' + (st[t.status] || esc(t.status)) + '</div></div>';
+        }).join('') || '<div class="mut">ما في رحلات لسا</div>';
+      },
+      profit: async function () {
+        openPanel('الأرباح', '<div class="mut">جاري التحميل...</div>');
+        var r = await sb().rpc('my_earnings');
+        if (r.error) { pb.innerHTML = '<div class="mut">ما قدرنا نجيب الأرباح: ' + esc(r.error.message) + '</div>'; return; }
+        var e = r.data || {};
+        function box(t, s, c) { return '<div class="card"><div class="mut">' + t + '</div><div class="big" style="margin:4px 0">' + money(s) + ' ل.س</div><div class="mut">' + (c || 0) + ' رحلة</div></div>'; }
+        pb.innerHTML = box('اليوم', e.today_sum, e.today_cnt) + box('آخر 7 أيام', e.week_sum, e.week_cnt) +
+          box('هالشهر', e.month_sum, e.month_cnt) + box('المجموع الكلي', e.all_sum, e.all_cnt);
+      },
       settings: function () { openPanel('الإعدادات', '<div class="mut">قريباً</div>'); }
     };
 
@@ -231,4 +249,4 @@
 
 
 setInterval(function () { var i, el, all = document.querySelectorAll('body *'); for (i = 0; i < all.length; i++) { el = all[i]; if (window.cmRoot && window.cmRoot.contains(el)) { continue; } var t = el.textContent.trim(); if (el.tagName === 'BUTTON' && t === 'تسجيل الخروج') { el.style.visibility = 'hidden'; } else if (t.indexOf('أهلاً') > -1 && t.length < 40 && el.querySelector('button') === null && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') { el.style.visibility = 'hidden'; } } }, 400);
-window.cmHide = 1; setInterval(function () { var i, el, all = document.querySelectorAll('body *'); for (i = 0; i < all.length; i++) { el = all[i]; if (window.cmRoot && window.cmRoot.contains(el)) { continue; } var t = el.textContent.trim(); if (el.tagName === 'BUTTON' && t === 'تسجيل الخروج') { el.style.visibility = 'hidden'; } else if (t.indexOf('أهلاً') > -1 && t.length < 40 && el.querySelector('button') === null && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') { el.style.visibility = 'hidden'; } } }, 400);
+window.cmHide = 1;
