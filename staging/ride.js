@@ -504,6 +504,9 @@ window.rideHome = async function (sb, driver) {
       q('rpanel').textContent = 'صار خطأ: ' + (e.message || e);
     } finally {
       busy = false;
+      // وقت الرحلة زر "أماكن الطلبات" بيختفي (كان يغطي على السيارة والطريق)
+      heatBtn.style.display = curTrip ? 'none' : '';
+      if (curTrip && heat) { map.removeLayer(heat); heat = null; heatBtn.style.background = '#121614'; }
     }
   }
   refresh();
