@@ -280,7 +280,7 @@ window.rideHome = async function (sb, driver) {
         ping('orders'); ping('ride');
         if (r.error) {
           var m = r.error.message;
-          showBill(m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m);
+          showBill(m.indexOf('own_order') > -1 ? 'هاد طلبك إنت، ما بتقدر تقبله' : m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m);
           shown = null;
         }
         refresh();
