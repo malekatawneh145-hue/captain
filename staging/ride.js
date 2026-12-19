@@ -269,10 +269,12 @@ window.rideHome = async function (sb, driver) {
     }
     var started = t.status === 'started';
     waitTrip(started ? t.trip_id : null, t.price == null, t.meter_km);
-    add(p, 'div', (started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')) +
-      ' | الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س') +
-      (t.promo_code ? ' | 🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' ل.س والباقي على التطبيق' : ' (بينحسب آخر الرحلة)') : ''), 'rcard');
-    if (!started) addExtras(p.lastChild, t); // وقت الرحلة منخفف الشاشة مشان يبيّن العداد وزر الإنهاء
+    // كل معلومة بسطر لحالها (بدل سطر واحد مفصول بـ |)
+    var info = add(p, 'div', '', 'rcard');
+    add(info, 'div', started ? '🏁 الوجهة: ' + (t.dest_name || '-') : '📍 مكان الزبون: ' + (t.pickup_name || '-')).style.fontWeight = '800';
+    add(info, 'div', '💰 الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س'));
+    if (t.promo_code) add(info, 'div', '🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' ل.س والباقي على التطبيق' : ' (بينحسب آخر الرحلة)'), 'rmut');
+    if (!started) addExtras(info, t); // وقت الرحلة منخفف الشاشة مشان يبيّن العداد وزر الإنهاء
     if (window.ylChat && t.trip_id) {
       ylChat.watch(t.trip_id);
       var cb = ylChat.button('💬 رسالة'); cb.className += ' b'; links.insertBefore(cb, links.firstChild);
