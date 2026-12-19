@@ -15,7 +15,17 @@
 
   function inp(id, ph, type) { return '<input id="' + id + '" placeholder="' + ph + '" type="' + (type || 'text') + '">'; }
   function $(id) { return app.querySelector('#' + id); }
-  function msg(t, ok) { var m = $('m'); m.textContent = t; m.style.color = ok ? '#080' : '#d00'; }
+  // رسائل Supabase بالإنجليزي -> عربي
+  var AR = [[/already registered|already been registered|already exists/i, 'هالإيميل مسجّل قبل، جرّب تسجّل دخول أو "نسيت كلمة السر"'],
+    [/password should be at least|weak_password|password is too weak|weak password/i, 'كلمة السر ضعيفة، لازم 8 أحرف على الأقل'],
+    [/same password|different from the old/i, 'كلمة السر الجديدة لازم تكون غير القديمة'],
+    [/invalid.*email|email.*invalid|unable to validate email/i, 'الإيميل مش مكتوب صح'],
+    [/rate limit|too many|security purposes|seconds/i, 'محاولات كتير، استنى دقيقة وجرّب'],
+    [/expired|invalid.*(otp|token)|token.*(expired|invalid)/i, 'الرمز غلط أو انتهت مدته'],
+    [/network|fetch|failed to fetch|timeout/i, 'النت ضعيف أو مقطوع، جرّب كمان مرة'],
+    [/signups not allowed|signup.*disabled/i, 'التسجيل موقّف هلأ، جرّب بعدين']];
+  function ar(t) { t = String(t || ''); if (/[\u0600-\u06FF]/.test(t)) return t; for (var i = 0; i < AR.length; i++) if (AR[i][0].test(t)) return AR[i][1]; return t ? 'صار خطأ، جرّب كمان مرة' : t; }
+  function msg(t, ok) { var m = $('m'); m.textContent = ok ? t : ar(t); m.style.color = ok ? '#080' : '#d00'; }
   function view(title, html) {
     app.innerHTML = '<div class="w"><h2>' + title + '</h2>' + html + '<div class="m" id="m"></div></div>';
   }
@@ -37,7 +47,7 @@
       inp('fn', 'الاسم الأول') + inp('ln', 'الاسم الثاني') + inp('ph', 'رقم الهاتف', 'tel')
       + inp('ct', 'نوع السيارة (مثال: تيوتا كورولا 2018)') + inp('pl', 'رقم اللوحة')
       + inp('e', 'الإيميل', 'email')
-      + inp('p1', 'كلمة السر (6 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
+      + inp('p1', 'كلمة السر (8 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
       + '<button class="p" id="go">إنشاء الحساب</button><button id="back">رجوع</button>'
       + '<div style="text-align:center;font-size:13px;opacity:.75;margin-top:8px">بإنشاء الحساب إنت موافق على <a href="terms.html" style="color:#E0A526">شروط الاستخدام والخصوصية</a></div>');
     $('back').onclick = login;
@@ -45,7 +55,7 @@
       var d = { first_name: $('fn').value.trim(), last_name: $('ln').value.trim(), phone: $('ph').value.trim(), car_type: $('ct').value.trim(), plate: $('pl').value.trim() };
       var em = $('e').value.trim(), a = $('p1').value, b = $('p2').value;
       if (!d.first_name || !d.last_name || !d.phone || !d.car_type || !d.plate || !em) return msg('عبّي كل الحقول');
-      if (a.length < 6) return msg('كلمة السر لازم 6 أحرف على الأقل');
+      if (a.length < 8) return msg('كلمة السر لازم 8 أحرف على الأقل');
       if (a !== b) return msg('كلمتا السر غير متطابقتين');
       msg('جاري الإنشاء...', true);
       var r = await sb.auth.signUp({
@@ -81,11 +91,11 @@
 
   function newpass() {
     view('كلمة السر الجديدة',
-      inp('p1', 'كلمة السر الجديدة (6 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
+      inp('p1', 'كلمة السر الجديدة (8 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
       + '<button class="p" id="go">حفظ</button>');
     $('go').onclick = async function () {
       var a = $('p1').value, b = $('p2').value;
-      if (a.length < 6) return msg('كلمة السر لازم 6 أحرف على الأقل');
+      if (a.length < 8) return msg('كلمة السر لازم 8 أحرف على الأقل');
       if (a !== b) return msg('كلمتا السر غير متطابقتين');
       var r = await sb.auth.updateUser({ password: a });
       if (r.error) return msg(r.error.message);
@@ -161,7 +171,7 @@
     $('back').onclick = function () { login(); };
     $('again').onclick = async function () {
       var r = await sb.auth.resend({ type: 'signup', email: em });
-      $('otpmsg').textContent = r.error ? r.error.message : 'بعتنا رمز جديد';
+      $('otpmsg').textContent = r.error ? ar(r.error.message) : 'بعتنا رمز جديد';
     };
     $('okc').onclick = async function () {
       var code = $('otp').value
