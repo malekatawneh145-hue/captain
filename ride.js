@@ -135,6 +135,16 @@ window.rideHome = async function (sb, driver) {
     return;
   }
   map = L.map('rmap').setView([33.5138, 36.2765], 13);
+  // تنبيه قبل ما تنتهي الرخصة أو أوراق السيارة (مرة باليوم)
+  sb.rpc('my_car').then(function (r) {
+    var c = r.data || {}, msgs = [];
+    [['license_expires', 'رخصتك'], ['papers_expires', 'أوراق سيارتك']].forEach(function (f) {
+      if (!c[f[0]]) return; var d = Math.ceil((new Date(c[f[0]]) - Date.now()) / 864e5);
+      if (d <= 30) msgs.push(f[1] + (d < 0 ? ' منتهية' : ' بتنتهي بعد ' + d + ' يوم'));
+    });
+    var k = 'cap_exp_' + new Date().toDateString();
+    if (msgs.length && !localStorage.getItem(k)) { try { localStorage.setItem(k, '1'); } catch (e) {} showBill('⚠️ ' + msgs.join('\n') + '\nجدّدها وارفعها من "المستندات" مشان ما يتوقف حسابك.'); }
+  });
   // خريطة أماكن الطلبات (آخر 7 أيام): دواير خضرا، كل ما كانت أكبر في طلبات أكثر
   var heat = null, heatBtn = document.createElement('button');
   heatBtn.id = 'rheat'; heatBtn.type = 'button'; heatBtn.textContent = 'أماكن الطلبات';
@@ -152,12 +162,12 @@ window.rideHome = async function (sb, driver) {
     })).addTo(map);
     heatBtn.style.background = '#0E8040';
   };
-  load('script', { src: 'map.js?v=2' }).then(function () { niceMap(map, load); });
+  load('script', { src: 'map.js?v=3' }).then(function () { niceMap(map, load); });
 
   onCaptainPos(function (p) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
-      if (!meMark) meMark = L.marker(me, { icon: L.divIcon({ className: 'carIc', html: '<div style=font-size:32px>🚗</div>', iconSize: [32, 32], iconAnchor: [16, 16] }) }).addTo(map);
+      if (!meMark) meMark = L.marker(me, { title: 'موقعك', keyboard: false, icon: L.divIcon({ className: 'carIc', html: '<div style=font-size:32px>🚗</div>', iconSize: [32, 32], iconAnchor: [16, 16] }) }).addTo(map);
       else meMark.setLatLng(me);
       if (first) { map.setView(me, 15); shown = null; refresh(); }
       sendLoc(10000);
@@ -442,7 +452,7 @@ window.rideHome = async function (sb, driver) {
         ping('orders'); ping('ride');
         if (r.error) {
           var m = r.error.message;
-          showBill(m.indexOf('own_order') > -1 ? 'هاد طلبك إنت، ما بتقدر تقبله' : m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m);
+          showBill(m.indexOf('own_order') > -1 ? 'هاد طلبك إنت، ما بتقدر تقبله' : m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m.indexOf('wallet_low') > -1 ? 'رصيد محفظتك قليل. ادفع العمولة اللي عليك للمكتب لترجع تستلم طلبات' : m);
           shown = null;
         }
         refresh();

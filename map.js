@@ -1,5 +1,8 @@
 window.niceMap = async function (map, load) {
+  var gl = false;
+  try { var c = document.createElement('canvas'); gl = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'))); } catch (e) {}
   try {
+    if (!gl) throw new Error('no webgl'); // موبايل قديم: خريطة صور عادية
     await load('link', { rel: 'stylesheet', href: 'vendor/maplibre-gl.css' });
     await load('script', { src: 'vendor/maplibre-gl.js' });
     await load('script', { src: 'vendor/leaflet-maplibre-gl.js' });

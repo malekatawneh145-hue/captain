@@ -184,7 +184,7 @@
         openPanel('المحفظة', '<div class="mut">جاري التحميل...</div>');
         await load();
         var r = await sb().from('wallet_transactions').select('amount,type,note,created_at').eq('captain_id', uid).order('created_at', { ascending: false }).limit(30);
-        var tl = { topup: 'شحن رصيد', trip_fee: 'خصم رحلة', referral_bonus: 'مكافأة دعوة' };
+        var tl = { topup: 'دفعة للمكتب', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة' };
         pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + ' ل.س</div>' +
           ((r.data || []).map(function (t) {
             return '<div class="row"><span>' + (tl[t.type] || t.type) + '<div class="mut">' + new Date(t.created_at).toLocaleDateString('ar-SY') + '</div></span><b style="color:' + (t.amount < 0 ? '#ff6b6b' : '#4cd47a') + '">' + money(t.amount) + '</b></div>';
