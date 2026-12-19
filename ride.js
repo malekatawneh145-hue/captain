@@ -50,6 +50,39 @@ window.rideHome = async function (sb, driver) {
   window.ylPing = ping;
 
   var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, curTrip = null;
+
+  // ===== النت الضعيف: الرحلة بتكمّل والكبسات بتنحفظ وبتنبعت لما يرجع النت =====
+  function isNet(e) { var m = String((e && (e.message || e)) || ''); return !navigator.onLine || /fetch|network|load failed|timeout|ERR_|offline/i.test(m); }
+  function withTimeout(pr, ms) { return Promise.race([pr, new Promise(function (ok) { setTimeout(function () { ok({ error: { message: 'timeout' } }); }, ms); })]); }
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var NEXT = { coming: 'arrived', arrived: 'started', started: 'finished' };
+  function queue() { return lsGet('cap_q') || []; }
+  function net(ok) { if (window.ylNet) ylNet(ok); }
+  var flushing = false;
+  async function flush() {
+    if (flushing) return !queue().length;
+    flushing = true;
+    try {
+      var qq = queue();
+      while (qq.length) {
+        var a = qq[0];
+        var r = await withTimeout(sb.rpc('set_trip_status', { p_trip: a.trip, p_status: a.status, p_wait_seconds: 0, p_km: a.km, p_at: a.at }), 15000);
+        if (r.error && isNet(r.error)) { net(false); return false; }
+        qq.shift(); lsSet('cap_q', qq.length ? qq : null);
+        if (r.error) {
+          if (window.logErr) logErr('queued set_trip_status ' + a.status + ': ' + r.error.message);
+          if (/trip_not_found/.test(r.error.message)) { qq = []; lsSet('cap_q', null); lsSet('cap_ride', null); showBill('الرحلة كانت انلغت أو انتهت قبل ما يرجع النت'); }
+          continue;
+        }
+        ping('ride');
+        if (a.status === 'finished' && r.data != null && Math.round(+r.data) !== Math.round(+a.shown || 0))
+          showBill('رجع النت ✅\nالمبلغ النهائي من الزبون: ' + Number(r.data) + ' ل.س');
+      }
+      return true;
+    } finally { flushing = false; }
+  }
+  window.addEventListener('online', function () { flush().then(function () { shown = null; refresh(); }); });
   // متصل / غير متصل: غير المتصل ما بيستلم طلبات وما بيطلع للزبائن
   var online = localStorage.getItem('cap_online') !== '0';
   function paintOnline() {
@@ -189,10 +222,29 @@ window.rideHome = async function (sb, driver) {
     var btn = add(p, 'button', step[0], 'big');
     btn.onclick = async function () {
       btn.disabled = true;
-      var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id), p_km: meterKm(t.trip_id) });
+      var act = { trip: t.trip_id, status: step[1], km: meterKm(t.trip_id), at: new Date().toISOString() };
+      var r = queue().length ? { error: { message: 'offline' } }
+        : await withTimeout(sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id), p_km: act.km, p_at: act.at }), 12000);
+      if (r.error && isNet(r.error)) {
+        // ما في نت: منحفظ الكبسة ومنكمّل الرحلة عادي
+        net(false);
+        if (step[1] === 'finished') {
+          var est = t.price != null ? t.price - (+t.discount || 0) : (window.meterFare ? meterFare(act.km) : null);
+          act.shown = est;
+          lsSet('cap_q', queue().concat([act])); lsSet('cap_ride', null);
+          curTrip = null; waitDone(t.trip_id, null, t.promo_code);
+          showBill('ما في نت، بس الرحلة انحفظت ✅' + (est != null ? '\nالمبلغ التقريبي من الزبون: ' + est + ' ل.س' : '') + '\nرح تنبعت للسيرفر لحالها لما يرجع النت');
+        } else {
+          lsSet('cap_q', queue().concat([act]));
+          var nt = Object.assign({}, t, { status: step[1] }); lsSet('cap_ride', nt);
+          shown = null; showRide(nt);
+        }
+        return;
+      }
       ping('ride');
       if (r.error) { btn.disabled = false; return showBill(r.error.message); }
-      if (step[1] === 'finished') { curTrip = null; waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
+      net(true);
+      if (step[1] === 'finished') { curTrip = null; lsSet('cap_ride', null); waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
       refresh();
     };
     if (t.status === 'coming' || t.status === 'arrived') {
@@ -292,9 +344,12 @@ window.rideHome = async function (sb, driver) {
     if (!alive || busy) return;
     busy = true;
     try {
-      var r = await sb.rpc('current_ride');
+      if (!(await flush())) throw { message: 'offline' };
+      var r = await withTimeout(sb.rpc('current_ride'), 15000);
       if (r.error) throw r.error;
+      net(true);
       var data = r.data, render = showRide;
+      lsSet('cap_ride', data || null);
       if (data) curTrip = data.trip_id;
       else if (curTrip) { curTrip = null; showBill('الزبون ألغى الرحلة ❌'); window.ylAlert && ylAlert({ title: 'الزبون ألغى الرحلة', tones: [660, 440], tag: 'trip' }); }
       if (!data && !online) {
@@ -314,6 +369,14 @@ window.rideHome = async function (sb, driver) {
       var sign = JSON.stringify(data);
       if (sign !== shown) { shown = sign; render(data); map.invalidateSize(); }
     } catch (e) {
+      if (isNet(e)) {
+        net(false);
+        // الرحلة بتضل على الشاشة (من آخر نسخة محفوظة بالموبايل)
+        var saved = lsGet('cap_ride');
+        if (saved && shown !== 'saved:' + JSON.stringify(saved)) { curTrip = saved.trip_id; shown = 'saved:' + JSON.stringify(saved); showRide(saved); }
+        else if (!saved && !curTrip && !shown) q('rpanel').textContent = queue().length ? 'نهاية الرحلة محفوظة، ورح تنبعت لما يرجع النت 📶' : 'ما في نت هلأ 📶 رح نجيب الطلبات لما يرجع';
+        return;
+      }
       shown = null;
       q('rpanel').textContent = 'صار خطأ: ' + (e.message || e);
     } finally {
@@ -335,6 +398,7 @@ window.rideHome = async function (sb, driver) {
   var km = 0, meter = false, kmPt = null, reportedKm = -1;
   var F = { opening_fee: 140, min_fare: 200, free_km: 2, per_km: 140 };
   function fare(k) { return Math.round(Math.max(F.min_fare, F.opening_fee + Math.max(0, k - F.free_km) * F.per_km)); }
+  window.meterFare = function (k) { return fare(+k || 0); };
   window.meterKm = function (i) { return i === id ? Math.round(km * 1000) / 1000 : load(i, 'km_'); };
   function track(p) {
     if (!id) return;
