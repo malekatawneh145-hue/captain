@@ -537,6 +537,22 @@ async function driverCard(d, st, pct) {
     i.onchange = async function () { var patch = {}; patch[f[0]] = i.value || null; var u = await sb.from('drivers').update(patch).eq('id', d.id); if (u.error) alert(u.error.message); };
   });
   if (st && st.rating != null && +st.rating < 3.5) { var w = h('div', '⚠️ تقييمه نزل تحت 3.5، تواصل معه', null, box); w.style.cssText = 'color:#ffb4b4;font-weight:800'; box.style.borderColor = '#b91c1c'; }
+  // آخر التقييمات مع تعليقات الزبائن (بتنجاب لما تكبس)
+  var rb = h('button', '⭐ التقييمات والتعليقات', 'sm', box), rl = null;
+  rb.onclick = async function () {
+    if (rl) { rl.remove(); rl = null; return; }
+    rl = h('div', 'عم نجيب...', 'mut', box); box.insertBefore(rl, rb.nextSibling);
+    var q = await sb.rpc('admin_driver_ratings', { p_driver: d.id });
+    rl.textContent = '';
+    if (q.error) { rl.textContent = q.error.message; return; }
+    if (!q.data.length) { rl.textContent = 'ما في تقييمات لسا'; return; }
+    q.data.forEach(function (x) {
+      var it = h('div', null, null, rl); it.style.cssText = 'padding:6px 0;border-bottom:1px solid var(--line)';
+      var st = h('b', '★'.repeat(x.stars) + '☆'.repeat(5 - x.stars), null, it); st.style.cssText = 'color:#F5B301;letter-spacing:1px;direction:ltr;display:inline-block';
+      h('span', '  ' + when(x.at) + (x.customer ? ' · ' + x.customer : '') + (x.blocked ? ' · 🚫 حظره' : ''), 'mut', it);
+      if (x.note) h('div', x.note, null, it);
+    });
+  };
   var links = h('div', null, null, box);
   for (var doc of [['الهوية', d.id_url], ['الرخصة', d.license_url], ['السيارة', d.vehicle_url]]) {
     if (!doc[1]) { h('span', doc[0] + ': ما انرفعت  ', 'mut', links); continue; }
