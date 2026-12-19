@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lwlnavdeagdosnmbjiyr.supabase.co https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data: https://tiles.openfreemap.org; connect-src 'self' https://lwlnavdeagdosnmbjiyr.supabase.co wss://lwlnavdeagdosnmbjiyr.supabase.co https://tiles.openfreemap.org https://router.project-osrm.org https://nominatim.openstreetmap.org; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"><script>if(window.top!==window.self){try{window.top.location=window.self.location}catch(e){document.documentElement.style.display="none"}}</script>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lwlnavdeagdosnmbjiyr.supabase.co https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data: https://tiles.openfreemap.org; connect-src 'self' https://lwlnavdeagdosnmbjiyr.supabase.co wss://lwlnavdeagdosnmbjiyr.supabase.co https://tiles.openfreemap.org https://router.project-osrm.org https://nominatim.openstreetmap.org; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"><script>if(window.top!==window.self){try{window.top.location=window.self.location}catch(e){document.documentElement.style.display="none"}}</script><script src="errlog.js?v=1" data-app="admin"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#15110F">
 <title>تجربة · لوحة الإدارة - يلا توصيله</title>
@@ -37,7 +37,7 @@ label.f{display:block;color:var(--muted);font-size:13px;margin-top:6px}
 #msg{min-height:22px;color:var(--gold)}
 </style>
 </head>
-<body><meta name="robots" content="noindex,nofollow"><div id="ylStg" style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483646;background:#E8A317;color:#151816;font:700 11px/1 sans-serif;padding:3px 10px 4px;border-radius:0 0 8px 8px;pointer-events:none;opacity:.92">نسخة تجربة · fe0cd16</div>
+<body><meta name="robots" content="noindex,nofollow"><div id="ylStg" style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483646;background:#E8A317;color:#151816;font:700 11px/1 sans-serif;padding:3px 10px 4px;border-radius:0 0 8px 8px;pointer-events:none;opacity:.92">نسخة تجربة · 75c0905</div>
 <div id="app"></div>
 <script src="vendor/supabase.js"></script>
 <script>
@@ -80,7 +80,7 @@ async function start() {
   var out = h('button', 'خروج', 'sm', hd); out.style.width = 'auto';
   out.onclick = async function () { await sb.auth.signOut(); login(); };
   var nav = h('nav', null, null, app);
-  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات']].forEach(function (t) {
+  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات'], ['errors', 'الأخطاء']].forEach(function (t) {
     var b = h('button', t[1], t[0] === tab ? 'on' : '', nav);
     b.onclick = function () { tab = t[0]; nav.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); show(); };
   });
@@ -167,6 +167,29 @@ var PAGES = {
     }
     var t; q.oninput = function () { clearTimeout(t); t = setTimeout(load, 400); };
     load();
+  },
+  errors: async function () {
+    var r = await sb.from('client_errors').select('at,app,msg,src,line,url,ua,user_id,stack').order('at', { ascending: false }).limit(100);
+    if (r.error) throw r.error;
+    body.innerHTML = '';
+    h('h3', 'آخر الأخطاء عند المستخدمين (' + r.data.length + ')');
+    h('p', 'كل خطأ بيصير بالتطبيقين بينسجل هون لحاله. الخطأ نفسه ما بيتكرر من نفس الشخص خلال 10 دقايق. الأقدم من 30 يوم بينمسح.', 'mut');
+    if (!r.data.length) { h('p', 'ما في أخطاء 👍', 'mut'); return; }
+    var APPS = { passenger: 'الزبون', captain: 'الكابتن', admin: 'الإدارة' };
+    var groups = {};
+    r.data.forEach(function (e) { var k = e.app + '|' + e.msg; (groups[k] = groups[k] || []).push(e); });
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], e = g[0];
+      var c = h('div', null, 'card');
+      var top = h('div', null, null, c);
+      h('b', APPS[e.app] || e.app, null, top);
+      h('span', ' · ' + when(e.at) + (g.length > 1 ? ' · صار ' + g.length + ' مرات' : ''), 'mut', top);
+      var m = h('div', e.msg, null, c); m.style.cssText = 'margin:6px 0;direction:ltr;text-align:left;font-family:monospace;font-size:13px;word-break:break-word';
+      h('div', (e.src || '') + (e.line ? ':' + e.line : '') + '  ' + (e.url || ''), 'mut', c).style.direction = 'ltr';
+      var d = h('details', null, null, c); h('summary', 'تفاصيل', null, d);
+      var pre = h('pre', (e.stack || '') + '\n\n' + (e.ua || '') + '\nuser: ' + (e.user_id || 'مش مسجّل'), null, d);
+      pre.style.cssText = 'white-space:pre-wrap;direction:ltr;text-align:left;font-size:11px';
+    });
   },
   cancels: async function () {
     var d = await overview();
