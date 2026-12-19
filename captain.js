@@ -1,5 +1,5 @@
 (function () {
-  var O = '#C9483F';
+  var O = '#12A150';
   var css = 'body{direction:rtl;font-family:sans-serif}'
     + '#app{min-height:100vh;display:flex;align-items:center;justify-content:center}'
     + '#app .w{width:100%;max-width:420px;padding:24px;box-sizing:border-box}'
@@ -15,7 +15,17 @@
 
   function inp(id, ph, type) { return '<input id="' + id + '" placeholder="' + ph + '" type="' + (type || 'text') + '">'; }
   function $(id) { return app.querySelector('#' + id); }
-  function msg(t, ok) { var m = $('m'); m.textContent = t; m.style.color = ok ? '#080' : '#d00'; }
+  // رسائل Supabase بالإنجليزي -> عربي
+  var AR = [[/already registered|already been registered|already exists/i, 'هالإيميل مسجّل قبل، جرّب تسجّل دخول أو "نسيت كلمة السر"'],
+    [/password should be at least|weak_password|password is too weak|weak password/i, 'كلمة السر ضعيفة، لازم 8 أحرف على الأقل'],
+    [/same password|different from the old/i, 'كلمة السر الجديدة لازم تكون غير القديمة'],
+    [/invalid.*email|email.*invalid|unable to validate email/i, 'الإيميل مش مكتوب صح'],
+    [/rate limit|too many|security purposes|seconds/i, 'محاولات كتير، استنى دقيقة وجرّب'],
+    [/expired|invalid.*(otp|token)|token.*(expired|invalid)/i, 'الرمز غلط أو انتهت مدته'],
+    [/network|fetch|failed to fetch|timeout/i, 'النت ضعيف أو مقطوع، جرّب كمان مرة'],
+    [/signups not allowed|signup.*disabled/i, 'التسجيل موقّف هلأ، جرّب بعدين']];
+  function ar(t) { t = String(t || ''); if (/[\u0600-\u06FF]/.test(t)) return t; for (var i = 0; i < AR.length; i++) if (AR[i][0].test(t)) return AR[i][1]; return t ? 'صار خطأ، جرّب كمان مرة' : t; }
+  function msg(t, ok) { var m = $('m'); m.textContent = ok ? t : ar(t); m.style.color = ok ? '#080' : '#d00'; }
   function view(title, html) {
     app.innerHTML = '<div class="w"><h2>' + title + '</h2>' + html + '<div class="m" id="m"></div></div>';
   }
@@ -37,15 +47,15 @@
       inp('fn', 'الاسم الأول') + inp('ln', 'الاسم الثاني') + inp('ph', 'رقم الهاتف', 'tel')
       + inp('ct', 'نوع السيارة (مثال: تيوتا كورولا 2018)') + inp('pl', 'رقم اللوحة')
       + inp('e', 'الإيميل', 'email')
-      + inp('p1', 'كلمة السر (6 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
+      + inp('p1', 'كلمة السر (8 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
       + '<button class="p" id="go">إنشاء الحساب</button><button id="back">رجوع</button>'
-      + '<div style="text-align:center;font-size:13px;opacity:.75;margin-top:8px">بإنشاء الحساب إنت موافق على <a href="terms.html" style="color:#E0A526">شروط الاستخدام والخصوصية</a></div>');
+      + '<div style="text-align:center;font-size:13px;opacity:.75;margin-top:8px">بإنشاء الحساب إنت موافق على <a href="terms.html" style="color:#3DDC84">شروط الاستخدام والخصوصية</a></div>');
     $('back').onclick = login;
     $('go').onclick = async function () {
       var d = { first_name: $('fn').value.trim(), last_name: $('ln').value.trim(), phone: $('ph').value.trim(), car_type: $('ct').value.trim(), plate: $('pl').value.trim() };
       var em = $('e').value.trim(), a = $('p1').value, b = $('p2').value;
       if (!d.first_name || !d.last_name || !d.phone || !d.car_type || !d.plate || !em) return msg('عبّي كل الحقول');
-      if (a.length < 6) return msg('كلمة السر لازم 6 أحرف على الأقل');
+      if (a.length < 8) return msg('كلمة السر لازم 8 أحرف على الأقل');
       if (a !== b) return msg('كلمتا السر غير متطابقتين');
       msg('جاري الإنشاء...', true);
       var r = await sb.auth.signUp({
@@ -56,6 +66,25 @@
       if (r.data.user && r.data.user.identities && r.data.user.identities.length === 0) return msg('هذا الإيميل مسجّل من قبل، جرّب تسجل دخول');
       if (r.data.session) return;
       sent(em);
+    };
+  }
+
+  // حساب زبون بدّه يصير كابتن: معلومات السيارة، وبعدين بيكمّل متل التسجيل العادي (الأوراق والموافقة)
+  function becomeCaptain(u) {
+    var m = u.user_metadata || {};
+    view('سجّل ككابتن',
+      inp('fn', 'الاسم الأول') + inp('ln', 'الاسم الثاني') + inp('ph', 'رقم الهاتف', 'tel')
+      + inp('ct', 'نوع السيارة (مثال: تيوتا كورولا 2018)') + inp('pl', 'رقم اللوحة')
+      + '<button class="p" id="go">متابعة</button><button id="back">رجوع</button>');
+    $('fn').value = m.first_name || ''; $('ln').value = m.last_name || ''; $('ph').value = m.phone || '';
+    $('back').onclick = home;
+    $('go').onclick = async function () {
+      var d = { role: 'driver', first_name: $('fn').value.trim(), last_name: $('ln').value.trim(), phone: $('ph').value.trim(), car_type: $('ct').value.trim(), plate: $('pl').value.trim() };
+      if (!d.first_name || !d.last_name || !d.phone || !d.car_type || !d.plate) return msg('عبّي كل الحقول');
+      msg('جاري الحفظ...', true);
+      var r = await sb.auth.updateUser({ data: d });
+      if (r.error) return msg('ما زبط، جرّب كمان مرة');
+      home();
     };
   }
 
@@ -81,11 +110,11 @@
 
   function newpass() {
     view('كلمة السر الجديدة',
-      inp('p1', 'كلمة السر الجديدة (6 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
+      inp('p1', 'كلمة السر الجديدة (8 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
       + '<button class="p" id="go">حفظ</button>');
     $('go').onclick = async function () {
       var a = $('p1').value, b = $('p2').value;
-      if (a.length < 6) return msg('كلمة السر لازم 6 أحرف على الأقل');
+      if (a.length < 8) return msg('كلمة السر لازم 8 أحرف على الأقل');
       if (a !== b) return msg('كلمتا السر غير متطابقتين');
       var r = await sb.auth.updateUser({ password: a });
       if (r.error) return msg(r.error.message);
@@ -106,8 +135,20 @@
     window.lastErr = ins.error ? ins.error.message : null; return !ins.error;
   }
 
+  // تصغير صورة الورقة قبل الرفع (أسرع وأوفر نت): أطول ضلع 1600 بكسل، JPEG
+  function shrink(f) {
+    return new Promise(function (ok) {
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 400000 || !window.createImageBitmap) return ok(f);
+      createImageBitmap(f).then(function (bm) {
+        var k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+        c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+        c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { ok(b && b.size < f.size ? new File([b], 'doc.jpg', { type: 'image/jpeg' }) : f); }, 'image/jpeg', 0.82);
+      }).catch(function () { ok(f); });
+    });
+  }
   async function uploadDoc(uid, key, id) {
-    var f = $(id).files[0];
+    var f = await shrink($(id).files[0]);
     var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
     var path = uid + '/' + key + '_' + Date.now() + '.' + ext;
     var r = await sb.storage.from('captain-docs').upload(path, f);
@@ -161,7 +202,7 @@
     $('back').onclick = function () { login(); };
     $('again').onclick = async function () {
       var r = await sb.auth.resend({ type: 'signup', email: em });
-      $('otpmsg').textContent = r.error ? r.error.message : 'بعتنا رمز جديد';
+      $('otpmsg').textContent = r.error ? ar(r.error.message) : 'بعتنا رمز جديد';
     };
     $('okc').onclick = async function () {
       var code = $('otp').value
@@ -180,17 +221,39 @@
     $('lo').onclick = function () { sb.auth.signOut(); };
   }
 
+  // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
+  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=23'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
+  async function offlineStart() {
+    var sess = (await sb.auth.getSession()).data.session;
+    var d = sess && cachedDriver(sess.user.id);
+    if (d) { startRide(d); return true; }
+    return false;
+  }
   async function home() {
-    var u = (await sb.auth.getUser()).data.user;
+    var gu = await Promise.race([sb.auth.getUser(), new Promise(function (ok) { setTimeout(function () { ok({ data: {}, error: { message: 'timeout' } }); }, 10000); })]);
+    var u = gu.data && gu.data.user;
+    if (!u && gu.error && (!navigator.onLine || /fetch|network|load failed|timeout/i.test(gu.error.message || '')) && await offlineStart()) return;
     if (!u) return login();
     var ok = await ensureProfile(u);
+    if (!ok && await offlineStart()) return;
     if (!ok) {
-      msgScreen('حساب غير مسجل ككابتن', 'هذا الحساب مش مسجل ككابتن.<br><small>' + (window.lastErr || '') + '</small>', '#fff');
+      var isRole = /^role=/.test(window.lastErr || '');
+      msgScreen('هالحساب مش حساب كابتن', isRole ? 'إنت داخل بحساب زبون. فيك تسجّل ككابتن بنفس الحساب، أو تطلع وتدخل بحساب الكابتن.'
+        : 'ما قدرنا نجهّز حسابك ككابتن، جرّب كمان مرة أو تواصل مع خدمة العملاء.', '#fff');
+      if (isRole) {
+        var bc = document.createElement('button'); bc.className = 'p'; bc.textContent = 'سجّل ككابتن بهالحساب';
+        bc.onclick = function () { becomeCaptain(u); };
+        $('lo').parentNode.insertBefore(bc, $('lo'));
+        $('lo').textContent = 'ادخل بحساب ثاني';
+      }
       return;
     }
     var d = (await sb.from('drivers').select('*').eq('auth_id', u.id).single()).data;
+    if (!d && await offlineStart()) return;
+    try { localStorage.setItem('cap_driver', JSON.stringify(d && d.approval === 'approved' ? d : null)); } catch (e) {}
     if (d.approval === 'approved') {
-      var s = document.createElement('script'); s.src = 'ride.js?v=15'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
+      startRide(d);
     } else if (d.approval === 'suspended') {
       msgScreen('الحساب موقوف', 'تم إيقاف حسابك. تواصل مع الإدارة.', '#f66');
     } else if (!d.id_url || !d.license_url || !d.vehicle_url) {
