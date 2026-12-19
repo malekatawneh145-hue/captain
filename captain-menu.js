@@ -63,7 +63,7 @@
 
   function sb() { return window._sb; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function money(n) { return (Math.round(Number(n || 0) * 100) / 100).toFixed(2); }
+  function money(n) { return String(Math.round(Number(n || 0))); }
 
   function start() {
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -97,7 +97,7 @@
     function paint() {
       $('.name').textContent = cap.full_name || 'الكابتن';
       $('.avatar').innerHTML = cap.avatar_url ? '<img alt="" src="' + esc(cap.avatar_url) + '">' : userSvg;
-      var b = root.querySelector('.bal'); if (b) b.textContent = money(bal) + ' د.أ';
+      var b = root.querySelector('.bal'); if (b) b.textContent = money(bal) + ' ل.س';
     }
 
     async function load() {
@@ -182,16 +182,16 @@
         await load();
         var r = await sb().from('wallet_transactions').select('amount,type,note,created_at').eq('captain_id', uid).order('created_at', { ascending: false }).limit(30);
         var tl = { topup: 'شحن رصيد', trip_fee: 'خصم رحلة', referral_bonus: 'مكافأة دعوة' };
-        pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + ' د.أ</div>' +
+        pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + ' ل.س</div>' +
           ((r.data || []).map(function (t) {
-            return '<div class="row"><span>' + (tl[t.type] || t.type) + '<div class="mut">' + new Date(t.created_at).toLocaleDateString('ar-JO') + '</div></span><b style="color:' + (t.amount < 0 ? '#ff6b6b' : '#4cd47a') + '">' + money(t.amount) + '</b></div>';
+            return '<div class="row"><span>' + (tl[t.type] || t.type) + '<div class="mut">' + new Date(t.created_at).toLocaleDateString('ar-SY') + '</div></span><b style="color:' + (t.amount < 0 ? '#ff6b6b' : '#4cd47a') + '">' + money(t.amount) + '</b></div>';
           }).join('') || '<div class="mut">ما في عمليات بعد</div>');
       },
       notifications: async function () {
         openPanel('الإشعارات', '<div class="mut">جاري التحميل...</div>');
         var r = await sb().from('notifications').select('*').order('created_at', { ascending: false }).limit(40);
         pb.innerHTML = (r.data || []).map(function (n) {
-          return '<div class="card"><b>' + esc(n.title) + '</b><div style="margin-top:4px">' + esc(n.body) + '</div><div class="mut" style="margin-top:6px">' + new Date(n.created_at).toLocaleString('ar-JO') + '</div></div>';
+          return '<div class="card"><b>' + esc(n.title) + '</b><div style="margin-top:4px">' + esc(n.body) + '</div><div class="mut" style="margin-top:6px">' + new Date(n.created_at).toLocaleString('ar-SY') + '</div></div>';
         }).join('') || '<div class="mut">ما في إشعارات</div>';
         sb().from('notifications').update({ is_read: true }).eq('captain_id', uid).eq('is_read', false);
       },

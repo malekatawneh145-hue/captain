@@ -46,7 +46,7 @@ window.rideHome = async function (sb, driver) {
     q('rpanel').textContent = 'ما تحملت الخريطة، افحص النت وحدّث الصفحة';
     return;
   }
-  map = L.map('rmap').setView([32.5556, 35.85], 13);
+  map = L.map('rmap').setView([33.5138, 36.2765], 13);
   load('script', { src: 'map.js' }).then(function () { niceMap(map, load); });
 
   if (navigator.geolocation) {
@@ -104,7 +104,7 @@ window.rideHome = async function (sb, driver) {
     var links = add(top, 'div', '', 'rrow');
     var phone = String(t.phone || '').replace(/\D/g, '');
     if (phone) {
-      [['واتساب', 'https://wa.me/' + phone.replace(/^0/, '962')],
+      [['واتساب', 'https://wa.me/' + phone.replace(/^00/, '').replace(/^0/, '963')],
        ['اتصال', 'tel:' + phone], ['رسالة', 'sms:' + phone]].forEach(function (x) {
         var a = add(links, 'a', x[0], 'b');
         a.href = x[1];
