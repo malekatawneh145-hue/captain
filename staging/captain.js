@@ -1,5 +1,5 @@
 (function () {
-  var O = '#C9483F';
+  var O = '#12A150';
   var css = 'body{direction:rtl;font-family:sans-serif}'
     + '#app{min-height:100vh;display:flex;align-items:center;justify-content:center}'
     + '#app .w{width:100%;max-width:420px;padding:24px;box-sizing:border-box}'
@@ -49,7 +49,7 @@
       + inp('e', 'الإيميل', 'email')
       + inp('p1', 'كلمة السر (8 أحرف على الأقل)', 'password') + inp('p2', 'تأكيد كلمة السر', 'password')
       + '<button class="p" id="go">إنشاء الحساب</button><button id="back">رجوع</button>'
-      + '<div style="text-align:center;font-size:13px;opacity:.75;margin-top:8px">بإنشاء الحساب إنت موافق على <a href="terms.html" style="color:#E0A526">شروط الاستخدام والخصوصية</a></div>');
+      + '<div style="text-align:center;font-size:13px;opacity:.75;margin-top:8px">بإنشاء الحساب إنت موافق على <a href="terms.html" style="color:#3DDC84">شروط الاستخدام والخصوصية</a></div>');
     $('back').onclick = login;
     $('go').onclick = async function () {
       var d = { first_name: $('fn').value.trim(), last_name: $('ln').value.trim(), phone: $('ph').value.trim(), car_type: $('ct').value.trim(), plate: $('pl').value.trim() };
@@ -116,8 +116,20 @@
     window.lastErr = ins.error ? ins.error.message : null; return !ins.error;
   }
 
+  // تصغير صورة الورقة قبل الرفع (أسرع وأوفر نت): أطول ضلع 1600 بكسل، JPEG
+  function shrink(f) {
+    return new Promise(function (ok) {
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 400000 || !window.createImageBitmap) return ok(f);
+      createImageBitmap(f).then(function (bm) {
+        var k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+        c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+        c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { ok(b && b.size < f.size ? new File([b], 'doc.jpg', { type: 'image/jpeg' }) : f); }, 'image/jpeg', 0.82);
+      }).catch(function () { ok(f); });
+    });
+  }
   async function uploadDoc(uid, key, id) {
-    var f = $(id).files[0];
+    var f = await shrink($(id).files[0]);
     var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
     var path = uid + '/' + key + '_' + Date.now() + '.' + ext;
     var r = await sb.storage.from('captain-docs').upload(path, f);
@@ -191,7 +203,7 @@
   }
 
   // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
-  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=17'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=21'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
   function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
   async function offlineStart() {
     var sess = (await sb.auth.getSession()).data.session;

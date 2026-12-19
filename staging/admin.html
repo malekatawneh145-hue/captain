@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lwlnavdeagdosnmbjiyr.supabase.co https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data: https://tiles.openfreemap.org; connect-src 'self' https://lwlnavdeagdosnmbjiyr.supabase.co wss://lwlnavdeagdosnmbjiyr.supabase.co https://tiles.openfreemap.org https://router.project-osrm.org https://nominatim.openstreetmap.org; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"><script>if(window.top!==window.self){try{window.top.location=window.self.location}catch(e){document.documentElement.style.display="none"}}</script><script src="errlog.js?v=1" data-app="admin"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#15110F">
+<meta name="theme-color" content="#121614">
 <title>تجربة · لوحة الإدارة - يلا توصيله</title>
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--bg:#15110F;--card:#221B18;--card2:#2C2420;--line:#3A302B;--ink:#F6EFEA;--muted:#B5A79F;--brand:#C9483F;--gold:#E0A526;--ok:#1E8E5A}
+:root{--bg:#121614;--card:#1B201D;--card2:#222824;--line:#2A312D;--ink:#F2F5F3;--muted:#9AA49E;--brand:#12A150;--gold:#3DDC84;--ok:#1E8E5A}
 *{box-sizing:border-box}
 body{font:15px/1.7 Cairo,system-ui,Tahoma,sans-serif;background:var(--bg);color:var(--ink);margin:0}
 header{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--card);position:sticky;top:0;z-index:5}
@@ -37,7 +37,7 @@ label.f{display:block;color:var(--muted);font-size:13px;margin-top:6px}
 #msg{min-height:22px;color:var(--gold)}
 </style>
 </head>
-<body><meta name="robots" content="noindex,nofollow"><div id="ylStg" style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483646;background:#E8A317;color:#151816;font:700 11px/1 sans-serif;padding:3px 10px 4px;border-radius:0 0 8px 8px;pointer-events:none;opacity:.92">نسخة تجربة · 60a6fca</div>
+<body><meta name="robots" content="noindex,nofollow"><div id="ylStg" style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483646;background:#E8A317;color:#151816;font:700 11px/1 sans-serif;padding:3px 10px 4px;border-radius:0 0 8px 8px;pointer-events:none;opacity:.92">نسخة تجربة · fc478d5</div>
 <div id="app"></div>
 <script src="vendor/supabase.js"></script>
 <script>
@@ -80,7 +80,7 @@ async function start() {
   var out = h('button', 'خروج', 'sm', hd); out.style.width = 'auto';
   out.onclick = async function () { await sb.auth.signOut(); login(); };
   var nav = h('nav', null, null, app);
-  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات'], ['errors', 'الأخطاء']].forEach(function (t) {
+  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات'], ['sos', 'الطوارئ'], ['complaints', 'الشكاوي'], ['news', 'الإعلانات'], ['deletions', 'طلبات حذف'], ['errors', 'الأخطاء']].forEach(function (t) {
     var b = h('button', t[1], t[0] === tab ? 'on' : '', nav);
     b.onclick = function () { tab = t[0]; nav.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); show(); };
   });
@@ -117,6 +117,16 @@ var PAGES = {
       var go = h('button', '⏳ في ' + d.pending_drivers + ' كابتن بانتظار موافقتك', 'p');
       go.onclick = function () { document.querySelectorAll('nav button')[2].click(); };
     }
+    var low = (d.drivers || []).filter(function (x) { return x.rating != null && +x.rating < 3.5; });
+    if (low.length) { var lw = h('button', '⚠️ في ' + low.length + ' كابتن تقييمه تحت 3.5', 'p'); lw.style.background = '#b91c1c'; lw.onclick = function () { document.querySelectorAll('nav button')[2].click(); }; }
+    h('button', '⬇️ تنزيل آخر الطلبات (Excel)', 'sm', body).onclick = function () {
+      var rows = [['التاريخ', 'الحالة', 'من', 'إلى', 'السعر', 'الزبون', 'الكابتن', 'سبب الإلغاء']];
+      (d.recent || []).forEach(function (o) { rows.push([new Date(o.at).toISOString().slice(0, 16).replace('T', ' '), ST[o.status] || o.status, o.pickup_name, o.dest_name, o.price, o.customer, o.driver, o.cancel_reason]); });
+      var csv = '\ufeff' + rows.map(function (r) { return r.map(function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'orders-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+    };
+    h('a', '📞 طلب بالتلفون لزبون ما معه تطبيق', 'sm', body).href = '../yalatawseela/';
+    h('p', 'افتح تطبيق الزبون بحساب الإدارة، حدد المكان، ومن "تفاصيل الطلب" اختار "الطلب لشخص ثاني" واكتب اسمه ورقمه.', 'mut');
     h('h3', 'شغّال هلأ (' + d.live.length + ')');
     if (!d.live.length) h('p', 'ما في طلبات شغّالة', 'mut');
     d.live.forEach(function (o) { orderCard(o, true); });
@@ -167,6 +177,93 @@ var PAGES = {
     }
     var t; q.oninput = function () { clearTimeout(t); t = setTimeout(load, 400); };
     load();
+  },
+  complaints: async function () {
+    var r = await sb.rpc('admin_complaints');
+    if (r.error) throw r.error;
+    body.innerHTML = '';
+    var open = r.data.filter(function (x) { return x.status === 'open'; }).length;
+    h('h3', 'الشكاوي (' + open + ' مفتوحة)');
+    if (!r.data.length) h('p', 'ما في شكاوي 👍', 'mut');
+    r.data.forEach(function (x) {
+      var c = h('div', null, 'card'), top = h('div', null, 'row', c);
+      h('b', x.kind, null, top);
+      h('span', x.status === 'open' ? 'مفتوحة' : 'مسكّرة', 'tag ' + (x.status === 'open' ? 't-pending' : 't-finished'), top);
+      h('div', (x.app === 'captain' ? 'كابتن: ' : 'زبون: ') + (x.who || '-') + (x.phone ? ' (' + x.phone + ')' : '') + ' · ' + when(x.at) + ' · رقم ' + x.id, 'mut', c);
+      h('div', x.body, null, c).style.whiteSpace = 'pre-wrap';
+      if (x.admin_note) h('div', 'الرد: ' + x.admin_note, 'mut', c);
+      if (x.status === 'open') {
+        var n = h('input', null, null, c); n.placeholder = 'الرد للزبون (اختياري)'; n.style.cssText = 'width:100%;margin-top:8px';
+        h('button', 'تسكير الشكوى', 'sm ok', c).onclick = async function () {
+          var u = await sb.rpc('admin_close_complaint', { p_id: x.id, p_note: n.value });
+          if (u.error) return alert(u.error.message); show();
+        };
+      }
+    });
+  },
+  news: async function () {
+    var r = await sb.from('announcements').select('*').order('at', { ascending: false }).limit(50);
+    if (r.error) throw r.error;
+    body.innerHTML = '';
+    h('h3', 'إعلان جديد');
+    var f = h('div', null, 'card');
+    var aud = h('select', null, null, f);
+    [['all', 'للكل'], ['passenger', 'للزبائن بس'], ['captain', 'للكباتن بس']].forEach(function (o) { var e = h('option', o[1], null, aud); e.value = o[0]; });
+    var t = h('input', null, null, f); t.placeholder = 'العنوان'; t.maxLength = 80; t.style.cssText = 'display:block;width:100%;margin:8px 0';
+    var b = h('textarea', null, null, f); b.placeholder = 'النص'; b.maxLength = 500; b.style.cssText = 'display:block;width:100%;min-height:70px';
+    h('button', 'نشر الإعلان', 'p', f).onclick = async function () {
+      if (!t.value.trim()) return alert('اكتب عنوان');
+      var u = await sb.from('announcements').insert({ audience: aud.value, title: t.value.trim(), body: b.value.trim() || null });
+      if (u.error) return alert(u.error.message); show();
+    };
+    h('h3', 'الإعلانات');
+    if (!r.data.length) h('p', 'ما في إعلانات', 'mut');
+    r.data.forEach(function (x) {
+      var c = h('div', null, 'card'), top = h('div', null, 'row', c);
+      h('b', x.title, null, top); h('span', x.active ? 'شغّال' : 'موقف', 'tag ' + (x.active ? 't-finished' : 't-cancelled'), top);
+      h('div', ({ all: 'للكل', passenger: 'للزبائن', captain: 'للكباتن' })[x.audience] + ' · ' + when(x.at), 'mut', c);
+      if (x.body) h('div', x.body, null, c);
+      h('button', x.active ? 'وقّف الإعلان' : 'رجّعه', 'sm', c).onclick = async function () {
+        var u = await sb.from('announcements').update({ active: !x.active }).eq('id', x.id);
+        if (u.error) return alert(u.error.message); show();
+      };
+    });
+  },
+  deletions: async function () {
+    var r = await sb.from('deletion_requests').select('*').order('at', { ascending: false }).limit(100);
+    if (r.error) throw r.error;
+    body.innerHTML = '';
+    h('h3', 'طلبات حذف الحساب');
+    h('p', 'الحساب بيتوقف لحاله لما يطلب. احذف معلوماته من Supabase (Authentication ← Users) خلال 30 يوم، وبعدين علّم "تم".', 'mut');
+    if (!r.data.length) h('p', 'ما في طلبات', 'mut');
+    r.data.forEach(function (x) {
+      var c = h('div', null, 'card'), top = h('div', null, 'row', c);
+      h('b', x.app === 'captain' ? 'كابتن' : 'زبون', null, top); h('span', x.done ? 'تم' : 'بانتظار', 'tag ' + (x.done ? 't-finished' : 't-pending'), top);
+      h('div', when(x.at) + ' · user: ' + x.user_id + (x.reason ? ' · السبب: ' + x.reason : ''), 'mut', c);
+      if (!x.done) h('button', 'تم الحذف', 'sm ok', c).onclick = async function () {
+        if (!confirm('أكيد حذفت معلوماته؟')) return;
+        var u = await sb.from('deletion_requests').update({ done: true }).eq('id', x.id);
+        if (u.error) return alert(u.error.message); show();
+      };
+    });
+  },
+  sos: async function () {
+    var r = await sb.rpc('admin_sos');
+    if (r.error) throw r.error;
+    var list = r.data || [];
+    body.innerHTML = '';
+    h('h3', 'بلاغات الطوارئ (' + list.length + ')');
+    h('p', 'الزبون كبس زر الطوارئ وقت الرحلة. تواصل معه بسرعة.', 'mut');
+    if (!list.length) h('p', 'ما في بلاغات 👍', 'mut');
+    list.forEach(function (x) {
+      var c = h('div', null, 'card');
+      var top = h('div', null, 'row', c);
+      h('b', x.customer || 'زبون', null, top); h('span', when(x.at), 'mut', top);
+      var l = h('div', null, null, c);
+      if (x.customer_phone) { var a = h('a', '📞 الزبون ' + x.customer_phone, null, l); a.href = 'tel:' + x.customer_phone; a.style.color = 'var(--gold)'; }
+      if (x.driver) h('div', 'الكابتن: ' + x.driver + (x.driver_phone ? ' (' + x.driver_phone + ')' : '') + (x.trip_status ? ' · الرحلة: ' + x.trip_status : ''), 'mut', c);
+      if (x.lat != null) { var m = h('a', '📍 المكان على الخريطة', null, c); m.href = 'https://www.openstreetmap.org/?mlat=' + x.lat + '&mlon=' + x.lng + '#map=17/' + x.lat + '/' + x.lng; m.target = '_blank'; m.rel = 'noopener'; m.style.color = 'var(--gold)'; }
+    });
   },
   errors: async function () {
     var r = await sb.from('client_errors').select('at,app,msg,src,line,url,ua,user_id,stack').order('at', { ascending: false }).limit(100);
@@ -253,6 +350,18 @@ function orderCard(o, live) {
   h('div', 'الزبون: ' + (o.customer || '-') + (live && o.customer_phone ? ' (' + o.customer_phone + ')' : '') +
     ' · الكابتن: ' + (o.driver || '-') + (live && o.driver_phone ? ' (' + o.driver_phone + ')' : '') + ' · ' + when(o.at), 'mut', c);
   if (o.cancel_reason) h('div', 'سبب الإلغاء: ' + o.cancel_reason, 'mut', c).style.color = '#ff9c9c';
+  // رحلة علقانة: الإدارة بتقدر تنهيها أو تلغيها
+  if (live && ['coming', 'arrived', 'started'].indexOf(o.status) > -1) {
+    var row = h('div', null, 'row', c);
+    [['إنهاء الرحلة', true], ['إلغاء الرحلة', false]].forEach(function (x) {
+      h('button', x[0], 'sm', row).onclick = async function () {
+        if (!confirm(x[1] ? 'أكيد بدك تنهي هالرحلة؟ السعر بينحسب لحاله.' : 'أكيد بدك تلغي هالرحلة؟')) return;
+        var r = await sb.rpc('admin_close_order', { p_order: o.id, p_finish: x[1] });
+        if (r.error) return alert(/trip_not_found/.test(r.error.message) ? 'الرحلة مسكّرة من قبل' : 'ما زبط: ' + r.error.message);
+        show();
+      };
+    });
+  }
 }
 
 async function driverCard(d, st, pct) {
@@ -264,6 +373,7 @@ async function driverCard(d, st, pct) {
   h('div', 'الهاتف: ' + (d.phone || '-') + ' · السيارة: ' + (d.car_type || '-') + ' ' + (d.plate || ''), 'mut', box);
   if (st) h('div', 'رحلات: ' + st.trips + ' · دخل: ' + money(st.revenue) + ' · عمولة (' + pct + '%): ' + money(st.commission) +
     ' · تقييم: ' + (st.rating != null ? st.rating + ' ⭐' : '-') + ' · ' + (d.status === 'available' ? '🟢 متصل' : d.status === 'busy' ? '🟡 برحلة' : '⚫ غير متصل'), null, box);
+  if (st && st.rating != null && +st.rating < 3.5) { var w = h('div', '⚠️ تقييمه نزل تحت 3.5، تواصل معه', null, box); w.style.cssText = 'color:#ffb4b4;font-weight:800'; box.style.borderColor = '#b91c1c'; }
   var links = h('div', null, null, box);
   for (var doc of [['الهوية', d.id_url], ['الرخصة', d.license_url], ['السيارة', d.vehicle_url]]) {
     if (!doc[1]) { h('span', doc[0] + ': ما انرفعت  ', 'mut', links); continue; }
@@ -273,8 +383,10 @@ async function driverCard(d, st, pct) {
   }
   function action(label, value, cls) {
     h('button', label, 'sm ' + cls, box).onclick = async function () {
-      if (!confirm(label + '؟')) return;
-      var u = await sb.from('drivers').update({ approval: value }).eq('id', d.id).select();
+      if (value !== 'rejected' && !confirm(label + '؟')) return;
+      var patch = { approval: value };
+      if (value === 'rejected') { var why = prompt('شو سبب الرفض؟ (بيوصل للكابتن)', 'الأوراق مش واضحة'); if (why == null) return; patch.reject_reason = why.trim().slice(0, 200); }
+      var u = await sb.from('drivers').update(patch).eq('id', d.id).select();
       if (u.error || !u.data.length) return alert(u.error ? u.error.message : 'ما تعدّل إشي، افحص الصلاحيات');
       show();
     };
