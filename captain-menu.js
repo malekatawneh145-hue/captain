@@ -70,7 +70,7 @@
   function start() {
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     var f = document.createElement('link'); f.rel = 'stylesheet';
-    f.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap'; document.head.appendChild(f);
+    f.href = 'vendor/cairo.css'; document.head.appendChild(f);
 
     var root = document.createElement('div'); root.id = 'cm'; window.cmRoot = root;
     root.innerHTML =

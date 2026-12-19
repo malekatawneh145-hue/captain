@@ -1,10 +1,9 @@
 window.niceMap = async function (map, load) {
-  var cdn = 'https://cdn.jsdelivr.net/npm/';
   try {
-    await load('link', { rel: 'stylesheet', href: cdn + 'maplibre-gl@5.24.0/dist/maplibre-gl.css' });
-    await load('script', { src: cdn + 'maplibre-gl@5.24.0/dist/maplibre-gl.js' });
-    await load('script', { src: cdn + '@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js' });
-    maplibregl.setRTLTextPlugin(cdn + '@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', true);
+    await load('link', { rel: 'stylesheet', href: 'vendor/maplibre-gl.css' });
+    await load('script', { src: 'vendor/maplibre-gl.js' });
+    await load('script', { src: 'vendor/leaflet-maplibre-gl.js' });
+    maplibregl.setRTLTextPlugin(new URL('vendor/mapbox-gl-rtl-text.min.js', location.href).href, null, true);
     var gl = L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/bright' }).addTo(map).getMaplibreMap();
     map.attributionControl.addAttribution('OpenFreeMap © OpenStreetMap');
     gl.once('styledata', function () {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>يلا توصيله · كابتن</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="vendor/cairo.css">
 <style>
 :root{--bg:#15110F;--card:#221B18;--card2:#2C2420;--line:#3A302B;--ink:#F6EFEA;--muted:#A99B93;--brand:#C9483F;--brand-dark:#A93F38;--gold:#E0A526;--ok:#22A065}
 body{margin:0;font-family:Cairo,system-ui,Tahoma,sans-serif;color:var(--ink);min-height:100vh;background:var(--bg)}
@@ -29,11 +29,11 @@ body #app button.p{background:var(--brand)!important;color:#fff!important}
 const oc=window.confirm.bind(window);
 window.confirm=m=>/^\s*(قبول|وصلت|بدء|إنهاء)/.test(m)?true:oc(m);
 </script>
-<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<script src="vendor/supabase.js"></script>
 <script src="rate-customer.js?v=3"></script>
 <script src="supabase.js"></script>
 <script src="dispatch_filter.js?v=1"></script>
-<script src="alert.js?v=1"></script><script src="captain.js?v=6"></script>
+<script src="alert.js?v=1"></script><script src="captain.js?v=7"></script>
 <script>
 (function(){
 const RE=/قبول|وصلت للزبون|بدء الرحلة|إنهاء الرحلة/;
@@ -80,7 +80,7 @@ sync();
 })();
 </script>
 <script src="summary.js?v=3"></script>
-<script src="captain-menu.js?v=1797496083"></script>
+<script src="captain-menu.js?v=1797496084"></script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>

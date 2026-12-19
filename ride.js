@@ -39,6 +39,16 @@ window.rideHome = async function (sb, driver) {
   var q = function (id) { return document.getElementById(id); };
   q('rname').textContent = 'أهلاً ' + (driver.first_name || driver.name || '') + ' 🚕';
 
+  // تحديث فوري: لما كابتن يقبل طلب أو زبون يطلب/يلغي، الكل بيحدّث قائمته بنفس اللحظة
+  // (الرسالة بس بتقول "حدّث"، والقائمة نفسها دايماً بتيجي من السيرفر)
+  var live = sb.channel('yl-live'), lastLive = 0;
+  live.on('broadcast', { event: 'orders' }, function () {
+    var now = Date.now(); if (now - lastLive < 800) return; lastLive = now;
+    shown = null; refresh();
+  }).subscribe();
+  function ping(ev) { try { live.send({ type: 'broadcast', event: ev, payload: {} }); } catch (e) {} }
+  window.ylPing = ping;
+
   var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, curTrip = null;
   // متصل / غير متصل: غير المتصل ما بيستلم طلبات وما بيطلع للزبائن
   var online = localStorage.getItem('cap_online') !== '0';
@@ -77,14 +87,14 @@ window.rideHome = async function (sb, driver) {
   };
 
   try {
-    await load('link', { rel: 'stylesheet', href: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css' });
-    await load('script', { src: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js' });
+    await load('link', { rel: 'stylesheet', href: 'vendor/leaflet.css' });
+    await load('script', { src: 'vendor/leaflet.js' });
   } catch (e) {
     q('rpanel').textContent = 'ما تحملت الخريطة، افحص النت وحدّث الصفحة';
     return;
   }
   map = L.map('rmap').setView([33.5138, 36.2765], 13);
-  load('script', { src: 'map.js' }).then(function () { niceMap(map, load); });
+  load('script', { src: 'map.js?v=2' }).then(function () { niceMap(map, load); });
 
   onCaptainPos(function (p) {
       var first = !me;
@@ -179,6 +189,7 @@ window.rideHome = async function (sb, driver) {
     btn.onclick = async function () {
       btn.disabled = true;
       var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id) });
+      ping('ride');
       if (r.error) { btn.disabled = false; return showBill(r.error.message); }
       if (step[1] === 'finished') { curTrip = null; waitDone(t.trip_id, t.price); }
       refresh();
@@ -237,6 +248,7 @@ window.rideHome = async function (sb, driver) {
       ok.disabled = true; ok.textContent = 'عم نلغي...';
       var reason = pick === 'سبب ثاني' && other.value.trim() ? other.value.trim() : pick;
       var r = await sb.rpc('driver_cancel_trip', { p_reason: reason });
+      ping('ride');
       bg.remove();
       if (r.error) { showBill(r.error.message.indexOf('nothing_to_cancel') > -1 ? 'ما بتقدر تلغي، الرحلة بلشت أو خلصت' : 'ما زبط الإلغاء، جرّب كمان مرة'); }
       else { curTrip = null; waitTrip(null); showBill('انلغت الرحلة ✅ وصار فيك تستلم طلبات'); }
@@ -257,13 +269,14 @@ window.rideHome = async function (sb, driver) {
       var c = add(p, 'div', '', 'rcard');
       var hd = add(c, 'div', '', 'rrow');
       add(hd, 'span', o.price == null ? 'بدون وجهة' : o.price + ' ل.س', 'rprice');
-      if (me && o.pickup_lat != null) add(hd, 'span', '📍 ' + (map.distance(me, [o.pickup_lat, o.pickup_lng]) / 1000).toFixed(1) + ' كم عنك', 'rmut');
+      if (o.km != null) add(hd, 'span', '📍 ' + Number(o.km).toFixed(1) + ' كم عنك', 'rmut');
       var pa = add(c, 'div', '', 'rpt a'); add(pa, 'i'); add(pa, 'span', 'من: ' + (o.pickup_name || '-'));
       var pb = add(c, 'div', '', 'rpt b'); add(pb, 'i'); add(pb, 'span', 'إلى: ' + (o.dest_name || '-'));
       var btn = add(c, 'button', 'قبول الرحلة', 'big');
       btn.onclick = async function () {
         btn.disabled = true;
         var r = await sb.rpc('accept_order', { p_order_id: o.id });
+        ping('orders'); ping('ride');
         if (r.error) {
           var m = r.error.message;
           showBill(m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m);
@@ -292,9 +305,9 @@ window.rideHome = async function (sb, driver) {
           add(p, 'div', 'اضغط "غير متصل" فوق لتصير متصل وتستلم طلبات', 'rcard');
         };
       } else if (!data) {
-        var o = await sb.from('orders').select('*').eq('status', 'pending').order('created_at', { ascending: false }).limit(10);
+        var o = await sb.rpc('available_orders', { p_lat: me ? me[0] : null, p_lng: me ? me[1] : null });
         if (o.error) throw o.error;
-        data = me && window.filterOrdersWithin2Km ? filterOrdersWithin2Km(me[0], me[1], o.data) : o.data;
+        data = o.data || [];
         render = showOrders;
       }
       var sign = JSON.stringify(data);
@@ -317,7 +330,16 @@ window.rideHome = async function (sb, driver) {
   document.body.appendChild(box);
   function load(i) { try { return +localStorage.getItem('wait_' + i) || 0; } catch (e) { return 0; } }
   function save() { try { localStorage.setItem('wait_' + id, total); } catch (e) {} }
-  function fee(s) { return Math.floor(s / 60) * 20; }
+  var rate = 20, reported = 0, reportedAt = 0;
+  setTimeout(function () { if (window._sb) _sb.from('fare_settings').select('wait_per_minute').limit(1).maybeSingle().then(function (r) { if (r.data && r.data.wait_per_minute != null) rate = r.data.wait_per_minute; }); }, 2000);
+  function fee(s) { return Math.floor(s / 60) * rate; }
+  // بنبعت عداد الانتظار للسيرفر مشان الزبون يشوفه
+  function report() {
+    var s = Math.floor(total);
+    if (!id || !window._sb || s === reported || Date.now() - reportedAt < 20000) return;
+    reported = s; reportedAt = Date.now();
+    _sb.rpc('report_wait', { p_trip: id, p_seconds: s }).then(function () {});
+  }
   function awake() { if (id && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); }
   window.waitSecs = function (i) { return Math.floor(i === id ? total : load(i)); };
   window.waitTrip = function (i) {
@@ -349,6 +371,7 @@ window.rideHome = async function (sb, driver) {
       (pos.longitude - anchor.longitude) * 111320 * Math.cos(pos.latitude * Math.PI / 180)) > 25;
     if (far) { anchor = pos; still = 0; }
     else { still += dt; if (still > 60) { total += dt; save(); } }
+    report();
     box.textContent = '⏱ وقوف محسوب: ' + Math.floor(total / 60) + ':' + ('0' + Math.floor(total % 60)).slice(-2) + ' | +' + fee(total) + ' ل.س';
   }, 1000);
 })();
