@@ -39,9 +39,9 @@ label.f{display:block;color:var(--muted);font-size:13px;margin-top:6px}
 </head>
 <body>
 <div id="app"></div>
-<script src="vendor/supabase.js"></script><script src="routemap.js?v=2"></script>
+<script src="vendor/supabase.js"></script><script src="routemap.js?v=3"></script>
 <script>
-var sb = supabase.createClient('https://lwlnavdeagdosnmbjiyr.supabase.co', 'sb_publishable_ypeV9zEHKCUhDEq2_EmLqA_qVZxtlRY');
+var sb = supabase.createClient('https://lwlnavdeagdosnmbjiyr.supabase.co', 'sb_publishable_ypeV9zEHKCUhDEq2_EmLqA_qVZxtlRY', { auth: { storageKey: 'yl-admin-auth' } }); // دخول الإدارة لحاله
 var app = document.getElementById('app'), body, tab = 'home', auto = null;
 var ST = { pending: 'بانتظار كابتن', accepted: 'مقبول', coming: 'الكابتن جاي', arrived: 'الكابتن وصل', started: 'بالرحلة', finished: 'منتهية', cancelled: 'ملغاة' };
 function h(tag, text, cls, parent) {
@@ -283,16 +283,16 @@ var PAGES = {
     if (r.error) throw r.error;
     body.innerHTML = '';
     h('h3', 'طلبات حذف الحساب');
-    h('p', 'الحساب بيتوقف لحاله لما يطلب. احذف معلوماته من Supabase (Authentication ← Users) خلال 30 يوم، وبعدين علّم "تم".', 'mut');
+    h('p', 'الحساب بيتوقف لحاله لما يطلب. خلال 30 يوم اكبس "امسح بياناته": بينشال الاسم والرقم والإيميل والأوراق والأماكن المحفوظة. الرحلات والمبالغ بتضل للحسابات بدون اسم.', 'mut');
     if (!r.data.length) h('p', 'ما في طلبات', 'mut');
     r.data.forEach(function (x) {
       var c = h('div', null, 'card'), top = h('div', null, 'row', c);
       h('b', x.app === 'captain' ? 'كابتن' : 'زبون', null, top); h('span', x.done ? 'تم' : 'بانتظار', 'tag ' + (x.done ? 't-finished' : 't-pending'), top);
       h('div', when(x.at) + ' · user: ' + x.user_id + (x.reason ? ' · السبب: ' + x.reason : ''), 'mut', c);
-      if (!x.done) h('button', 'تم الحذف', 'sm ok', c).onclick = async function () {
-        if (!confirm('أكيد حذفت معلوماته؟')) return;
-        var u = await sb.from('deletion_requests').update({ done: true }).eq('id', x.id);
-        if (u.error) return alert(u.error.message); show();
+      if (!x.done) h('button', 'امسح بياناته', 'sm ok', c).onclick = async function () {
+        if (!confirm('أكيد؟ معلومات هالحساب بتنمسح وما بترجع.')) return;
+        var u = await sb.rpc('admin_purge_account', { p_request: x.id });
+        if (u.error) return alert(/owner_only/.test(u.error.message) ? 'هاي بس لصاحب التطبيق' : 'ما زبط: ' + u.error.message); show();
       };
     });
   },
@@ -441,10 +441,13 @@ var PAGES = {
     }
     Object.keys(F).forEach(function (k) { F[k].oninput = example; }); example();
     h('h3', 'العمولة والدعم');
-    h('label', 'عمولة التطبيق من كل رحلة (%) — للتقارير بس، ما بتنخصم أوتوماتيك', 'f');
+    h('label', 'عمولة التطبيق من كل رحلة (%) — بتنسجل على محفظة الكابتن لحالها آخر كل رحلة', 'f');
     var pct = h('input'); pct.type = 'number'; pct.min = 0; pct.max = 50; pct.value = c.commission_percent || 0;
     h('label', 'رقم خدمة العملاء (واتساب)', 'f');
     var ph = h('input'); ph.type = 'tel'; ph.dir = 'ltr'; ph.value = c.support_phone || '';
+    h('label', 'أقصى مبلغ بيقدر يكون على الكابتن (ل.س) — إذا تعدّاه ما بيستلم طلبات لحد ما يدفع. فاضي = بدون حد', 'f');
+    var wl = h('input'); wl.type = 'number'; wl.min = 0; wl.dir = 'ltr';
+    wl.value = c.wallet_min && Number(c.wallet_min) < 0 ? -Number(c.wallet_min) : '';
     var msg = h('div', '', null); msg.id = 'msg';
     var save = h('button', 'حفظ', 'p');
     save.onclick = async function () {
@@ -456,6 +459,7 @@ var PAGES = {
         p_wait_free_minutes: 0, p_wait_per_minute: 0, // ما في أجرة على الوقت
         p_commission_percent: Number(pct.value) || 0, p_support_phone: ph.value.trim()
       });
+      if (!r.error) r = await sb.rpc('admin_set_wallet_limit', { p_max_debt: wl.value.trim() === '' ? null : Math.max(0, Number(wl.value) || 0) });
       save.disabled = false;
       msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅';
     };
