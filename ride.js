@@ -364,15 +364,14 @@ window.rideHome = async function (sb, driver) {
     id = i; anchor = null; still = 0; total = i ? load(i) : 0;
     meter = !!m; reportedKm = -1;
     kmPt = i && lastPos ? { la: lastPos.coords.latitude, lo: lastPos.coords.longitude, t: lastPos.timestamp } : null; km = i ? Math.max(load(i, 'km_'), +serverKm || 0) : 0;
-    box.style.display = i ? 'block' : 'none';
+    box.style.display = i && meter ? 'block' : 'none';
     awake();
   };
   window.waitDone = function (i, price) {
-    var f = fee(waitSecs(i));
     waitTrip(null);
     try { localStorage.removeItem('wait_' + i); localStorage.removeItem('km_' + i); } catch (e) {}
     // السعر النهائي من السيرفر (فيه الوقوف، ولطلبات العداد فيه الكيلومترات)
-    if (price != null) showBill('المبلغ المطلوب: ' + Number(price) + ' ل.س' + (f ? ' (منها وقوف ' + f + ')' : ''));
+    if (price != null) showBill('المبلغ المطلوب: ' + Number(price) + ' ل.س');
   };
   document.addEventListener('visibilitychange', function () { if (!document.hidden) awake(); });
   // متابعة موقع وحدة للتطبيق كله (متابعتين بنفس الوقت ممكن الثانية ما يوصلها موقع إذا الكابتن واقف)
@@ -390,9 +389,9 @@ window.rideHome = async function (sb, driver) {
     var far = !anchor || Math.hypot((pos.latitude - anchor.latitude) * 111320,
       (pos.longitude - anchor.longitude) * 111320 * Math.cos(pos.latitude * Math.PI / 180)) > 25;
     if (far) { anchor = pos; still = 0; }
-    else { still += dt; if (still > 60) { total += dt; save(); } }
+    else { still += dt; } // ما في أجرة على الوقف
     report();
-    box.textContent = (meter ? '🚕 العداد: ' + km.toFixed(1) + ' كم · ' + (fare(km) + fee(total)) + ' ل.س\n' : '') + '⏱ وقوف محسوب: ' + Math.floor(total / 60) + ':' + ('0' + Math.floor(total % 60)).slice(-2) + ' | +' + fee(total) + ' ل.س';
+    if (meter) box.textContent = '🚕 العداد: ' + km.toFixed(1) + ' كم · ' + fare(km) + ' ل.س';
   }, 1000);
 })();
 

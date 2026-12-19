@@ -190,7 +190,7 @@
     }
     var d = (await sb.from('drivers').select('*').eq('auth_id', u.id).single()).data;
     if (d.approval === 'approved') {
-      var s = document.createElement('script'); s.src = 'ride.js?v=13'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
+      var s = document.createElement('script'); s.src = 'ride.js?v=14'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
     } else if (d.approval === 'suspended') {
       msgScreen('الحساب موقوف', 'تم إيقاف حسابك. تواصل مع الإدارة.', '#f66');
     } else if (!d.id_url || !d.license_url || !d.vehicle_url) {
