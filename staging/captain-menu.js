@@ -1,5 +1,28 @@
 /* captain-menu.js : القائمة الجانبية (الثلاث شحطات) لتطبيق الكابتن
    بتشتغل لحالها: بتضيف الزر والقائمة والصفحات، وبتستخدم window._sb (Supabase) */
+// سجل الرجوع: زر الرجوع تبع الموبايل بيسكّر آخر شي انفتح بدل ما يطلّعك من التطبيق
+(function () {
+  if (window.Back) return;
+  var stack = [], skip = 0, byBack = false;
+  window.Back = {
+    push: function (name, close) { stack.push({ n: name, c: close }); history.pushState({ b: 1 }, ''); },
+    pop: function (name) {
+      if (byBack) return;
+      for (var i = stack.length - 1; i >= 0; i--) if (stack[i].n === name) { stack.splice(i, 1); skip++; history.back(); return; }
+    },
+    popAll: function (names) {
+      if (byBack) return;
+      var k = 0;
+      names.forEach(function (name) { for (var i = stack.length - 1; i >= 0; i--) if (stack[i].n === name) { stack.splice(i, 1); k++; return; } });
+      if (k) { skip += k; history.go(-k); }
+    }
+  };
+  window.addEventListener('popstate', function () {
+    if (skip > 0) { skip = 0; return; }
+    var it = stack.pop();
+    if (it) { byBack = true; try { it.c(); } finally { byBack = false; } }
+  });
+})();
 (function () {
   if (window.__cm) return; window.__cm = 1;
   var PHONE = '+962781972621';
@@ -55,12 +78,13 @@
     profit:'<circle cx="12" cy="9" r="3.5"/><path d="M12 7.5v3M3 17h4l4 2h5l5-3"/>',
     wallet:'<path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M4 7l12-3v3M16 13h4"/>',
     support:'<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 15c2 2 5 2 7 0"/>',
+    flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',
     bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>'
   };
   var items = [
     ['user','الملف الشخصي','profile'], ['trips','الرحلات السابقة','trips'], ['docs','المستندات','docs'],
     ['invite','رمز الدعوة','invite'], ['settings','الإعدادات والسيارة','settings'], ['profit','الأرباح','profit'],
-    ['wallet','المحفظة','wallet'], ['support','خدمة العملاء','support'], ['bell','الإشعارات','notifications']
+    ['wallet','المحفظة','wallet'], ['flag','شكوى أو مشكلة','complaint'], ['support','خدمة العملاء','support'], ['bell','الإشعارات','notifications']
   ];
   var userSvg = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#7f8aa3" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
 
@@ -95,7 +119,15 @@
     }).join('');
 
     function say(t) { toastEl.textContent = t; toastEl.classList.add('show'); setTimeout(function () { toastEl.classList.remove('show'); }, 2000); }
-    function setOpen(v) { root.classList.toggle('open', v); if (!v) sheet.classList.remove('show'); }
+    function setOpen(v) {
+      var was = root.classList.contains('open');
+      if (v && !was) { root.classList.add('open'); Back.push('cmdr', function () { root.classList.remove('open'); sheet.classList.remove('show'); }); }
+      else if (!v && was) {
+        var names = ['cmdr'];
+        if (pn.classList.contains('show')) { hidePanel(); names.unshift('cmpn'); }
+        root.classList.remove('open'); sheet.classList.remove('show'); Back.popAll(names);
+      }
+    }
 
     function paint() {
       $('.name').textContent = cap.full_name || 'الكابتن';
@@ -117,7 +149,14 @@
       paint();
     }
 
-    function openPanel(title, html) { pn.querySelector('h2').textContent = title; pb.innerHTML = html; pn.classList.add('show'); setOpen(false); }
+    // الصفحة بتنفتح فوق القائمة: "رجوع" أو زر الموبايل بيرجعك للقائمة
+    var curGo = null;
+    function openPanel(title, html) {
+      pn.querySelector('h2').textContent = title; pb.innerHTML = html;
+      if (!pn.classList.contains('show')) { pn.classList.add('show'); Back.push('cmpn', hidePanel); }
+      try { if (curGo) sessionStorage.setItem('cm_pg', curGo); } catch (e) {}
+    }
+    function hidePanel() { pn.classList.remove('show'); try { sessionStorage.removeItem('cm_pg'); } catch (e) {} }
 
     async function upload(bucket, path, file) {
       var r = await sb().storage.from(bucket).upload(path, file, { upsert: true, contentType: file.type });
@@ -203,11 +242,25 @@
         var r = await sb().rpc('my_driver_trips');
         if (r.error) { pb.innerHTML = '<div class="mut">ما قدرنا نجيب الرحلات: ' + esc(r.error.message) + '</div>'; return; }
         var st = { coming: 'رايح للزبون', arrived: 'وصلت للزبون', started: 'بالرحلة', finished: 'منتهية ✅', cancelled: 'ملغاة ❌' };
-        pb.innerHTML = (r.data || []).map(function (t) {
-          return '<div class="card"><div class="row" style="padding-top:0"><b>' + esc(t.customer || 'زبون') + '</b><b style="color:var(--accent)">' + (t.price == null ? '-' : money(t.price) + ' ل.س') + '</b></div>' +
+        var list = r.data || [];
+        pb.innerHTML = list.map(function (t, i) {
+          return '<div class="card" data-i="' + i + '"' + (t.status === 'finished' ? ' style="cursor:pointer"' : '') + '><div class="row" style="padding-top:0"><b>' + esc(t.customer || 'زبون') + '</b><b style="color:var(--accent)">' + (t.price == null ? '-' : money(t.price) + ' ل.س') + '</b></div>' +
             '<div style="margin-top:8px">من: ' + esc(t.pickup_name || '-') + '</div><div>إلى: ' + esc(t.dest_name || '-') + '</div>' +
-            '<div class="mut" style="margin-top:6px">' + new Date(t.at).toLocaleString('ar-SY') + ' · ' + (st[t.status] || esc(t.status)) + '</div></div>';
+            '<div class="mut" style="margin-top:6px">' + new Date(t.at).toLocaleString('ar-SY') + ' · ' + (st[t.status] || esc(t.status)) + (t.status === 'finished' ? ' · اكبس لتشوف الطريق' : '') + '</div></div>';
         }).join('') || '<div class="mut">ما في رحلات لسا</div>';
+        // اكبس على رحلة منتهية: خريطة الطريق والمسافة والوقت
+        Array.prototype.forEach.call(pb.querySelectorAll('.card[data-i]'), function (c) {
+          var t = list[+c.getAttribute('data-i')]; if (t.status !== 'finished') return;
+          c.onclick = function () {
+            var x = c.querySelector('.cmx'); if (x) { x.remove(); return; }
+            x = document.createElement('div'); x.className = 'cmx'; x.style.marginTop = '10px';
+            x.onclick = function (e) { e.stopPropagation(); };
+            var info = document.createElement('div'); info.className = 'mut';
+            info.textContent = [t.km != null ? (+t.km).toFixed(1) + ' كم' : '', t.minutes != null ? (window.fmtMin ? fmtMin(t.minutes) : t.minutes + ' دقيقة') : ''].filter(Boolean).join(' · ');
+            var mb = document.createElement('div'); x.append(mb, info); c.appendChild(x);
+            if (window.showRouteMap) showRouteMap(mb, t.id, sb());
+          };
+        });
       },
       profit: async function () {
         openPanel('الأرباح', '<div class="mut">جاري التحميل...</div>');
@@ -227,8 +280,20 @@
         var ks = Object.keys(days);
         pb.innerHTML += '<div class="card"><b>كشف آخر 7 أيام</b>' + (ks.length ? ks.map(function (k) { return '<div class="row"><span>' + k + '<div class="mut">' + days[k].n + ' رحلة</div></span><b>' + money(days[k].s) + ' ل.س</b></div>'; }).join('') : '<div class="mut">ما في رحلات منتهية بآخر أسبوع</div>') + '</div>';
       },
+      complaint: function () {
+        openPanel('شكوى أو مشكلة',
+          '<div class="mut" style="margin-bottom:8px">احكيلنا شو صار (مشكلة مع زبون، بالتطبيق، بالسعر...) ومنرد عليك بأقرب وقت.</div>' +
+          '<textarea id="cmCo" maxlength="1000" placeholder="احكيلنا شو صار" style="width:100%;min-height:140px;box-sizing:border-box;background:var(--btn);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit"></textarea>' +
+          '<button class="act gold" id="cmCoSend">إرسال</button>');
+        $('#cmCoSend').onclick = async function () {
+          var t = $('#cmCo').value.trim(); if (t.length < 5) return say('اكتب شوي تفاصيل');
+          var x = await sb().rpc('send_complaint', { p_app: 'captain', p_kind: 'من الكابتن', p_body: t, p_trip: null });
+          if (x.error) return say(/too_many/.test(x.error.message) ? 'بعتت كثير اليوم، اتصل بخدمة العملاء' : 'ما انبعتت');
+          $('#cmCo').value = ''; say('وصلتنا ✅ رقمها ' + x.data);
+        };
+      },
       settings: async function () {
-        openPanel('الإعدادات', '<div class="mut">جاري التحميل...</div>');
+        openPanel('الإعدادات والسيارة', '<div class="mut">جاري التحميل...</div>');
         var r = await sb().rpc('my_car'); var c = r.data || {};
         var home = c.home_until && new Date(c.home_until) > new Date();
         pb.innerHTML =
@@ -241,8 +306,6 @@
           '<label>اللون</label><input type="text" id="cmCc" maxlength="30" value="' + esc(c.color && c.color !== '-' ? c.color : '') + '">' +
           '<label>رقم اللوحة</label><input type="text" id="cmCp" maxlength="20" value="' + esc(c.plate && c.plate !== '-' ? c.plate : '') + '">' +
           '<button class="act gold" id="cmCar">حفظ السيارة</button></div>' +
-          '<div class="card"><b>شكوى أو مشكلة</b><textarea id="cmCo" maxlength="1000" placeholder="احكيلنا شو صار" style="width:100%;min-height:80px;margin-top:8px;box-sizing:border-box;background:var(--btn);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit"></textarea>' +
-          '<button class="act dk" id="cmCoSend">إرسال</button></div>' +
           '<button id="cmDel" style="display:block;margin:22px auto;border:0;background:none;color:#ff8a8a;font:700 14px Cairo,sans-serif;text-decoration:underline">حذف حسابي</button>';
         function here() { return new Promise(function (ok) { navigator.geolocation ? navigator.geolocation.getCurrentPosition(function (p) { ok([p.coords.latitude, p.coords.longitude]); }, function () { ok(null); }, { timeout: 10000 }) : ok(null); }); }
         async function goHome(useSaved) {
@@ -258,12 +321,6 @@
           var x = await sb().rpc('update_my_car', { p_type: $('#cmCt').value, p_color: $('#cmCc').value, p_plate: $('#cmCp').value });
           say(x.error ? (/missing/.test(x.error.message) ? 'اكتب نوع السيارة ورقم اللوحة' : 'ما انحفظ، جرّب كمان مرة') : 'انحفظت معلومات السيارة ✅');
         };
-        $('#cmCoSend').onclick = async function () {
-          var t = $('#cmCo').value.trim(); if (t.length < 5) return say('اكتب شوي تفاصيل');
-          var x = await sb().rpc('send_complaint', { p_app: 'captain', p_kind: 'من الكابتن', p_body: t, p_trip: null });
-          if (x.error) return say(/too_many/.test(x.error.message) ? 'بعتت كثير اليوم، اتصل بخدمة العملاء' : 'ما انبعتت');
-          $('#cmCo').value = ''; say('وصلتنا ✅ رقمها ' + x.data);
-        };
         $('#cmDel').onclick = async function () {
           if (!confirm('أكيد بدك تحذف حسابك؟ حسابك بيتوقف هلأ ومنمسح معلوماتك خلال 30 يوم.')) return;
           var x = await sb().rpc('request_account_deletion', { p_app: 'captain', p_reason: null });
@@ -275,12 +332,12 @@
 
     fab.onclick = function () { setOpen(!root.classList.contains('open')); load(); };
     $('.scrim').onclick = function () { setOpen(false); };
-    $('.back').onclick = function () { pn.classList.remove('show'); };
+    $('.back').onclick = function () { if (!pn.classList.contains('show')) return; hidePanel(); Back.pop('cmpn'); };
     $('nav').onclick = function (e) {
       var b = e.target.closest('.item'); if (!b) return;
       var go = b.getAttribute('data-go');
       if (go === 'support') { sheet.classList.add('show'); return; }
-      pages[go]();
+      curGo = go; pages[go]();
     };
     $('.logout').onclick = function () {
       setOpen(false);
@@ -289,8 +346,15 @@
     };
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 
+    // بعد التحديث (Refresh) بنرجع لنفس الصفحة
+    var restored = false;
+    function restore() {
+      if (restored) return; restored = true;
+      var go; try { go = sessionStorage.getItem('cm_pg'); } catch (e) {}
+      if (go && pages[go] && !window.capOnTrip) { setOpen(true); curGo = go; pages[go](); }
+    }
     // الزر بيظهر بس لما الكابتن يكون مسجل دخول
-    function gate(s) { if (s) { load().then(function () { if (cap.is_approved === true) { window.cmOk = true; fab.style.display = 'grid'; } else if (window.cmOk === undefined) { fab.style.display = 'none'; } }); } else { window.cmOk = undefined; fab.style.display = 'none'; setOpen(false); pn.classList.remove('show'); } }
+    function gate(s) { if (s) { load().then(function () { if (cap.is_approved === true) { window.cmOk = true; fab.style.display = 'grid'; restore(); } else if (window.cmOk === undefined) { fab.style.display = 'none'; } }); } else { window.cmOk = undefined; fab.style.display = 'none'; setOpen(false); pn.classList.remove('show'); } }
     sb().auth.getSession().then(function (r) { gate(r.data && r.data.session); });
     sb().auth.onAuthStateChange(function (_e, s) { gate(s); });
   }
@@ -304,6 +368,6 @@
 
 
 // كان يفحص كل عناصر الشاشة كل 0.4 ثانية؛ هلأ بس لما الشاشة تتغير
-(function () { var pend = 0; function scan() { pend = 0; var i, el, all = document.querySelectorAll('body *'); for (i = 0; i < all.length; i++) { el = all[i]; if (window.cmRoot && window.cmRoot.contains(el)) { continue; } var t = el.textContent.trim(); if (el.tagName === 'BUTTON' && t === 'تسجيل الخروج') { el.style.visibility = 'hidden'; } else if (t.indexOf('أهلاً') > -1 && t.length < 40 && el.querySelector('button') === null && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') { el.style.visibility = 'hidden'; } } }
+(function () { var pend = 0; function scan() { pend = 0; var i, el, all = document.querySelectorAll('body *'); for (i = 0; i < all.length; i++) { el = all[i]; if (window.cmRoot && window.cmRoot.contains(el)) { continue; } var t = el.textContent.trim(); if (el.tagName === 'BUTTON' && t === 'تسجيل الخروج') { el.style.visibility = window.cmOk === true ? 'hidden' : ''; } else if (t.indexOf('أهلاً') > -1 && t.length < 40 && el.querySelector('button') === null && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') { el.style.visibility = 'hidden'; } } }
   new MutationObserver(function () { if (!pend) pend = setTimeout(scan, 200); }).observe(document.body, { childList: true, subtree: true }); scan(); })();
 window.cmHide = 1;

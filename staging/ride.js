@@ -84,6 +84,7 @@ window.rideHome = async function (sb, driver) {
           continue;
         }
         ping('ride');
+        if (a.status === 'finished' && window.sendPath) sendPath(a.trip);
         if (a.status === 'finished' && r.data != null && Math.round(+r.data) !== Math.round(+a.shown || 0))
           showBill('رجع النت ✅\nالمبلغ النهائي من الزبون: ' + Number(r.data) + ' ل.س');
       }
@@ -134,7 +135,7 @@ window.rideHome = async function (sb, driver) {
     q('rpanel').textContent = 'ما تحملت الخريطة، افحص النت وحدّث الصفحة';
     return;
   }
-  map = L.map('rmap').setView([33.5138, 36.2765], 13);
+  map = L.map('rmap').fitBounds([[32.3, 35.6], [37.35, 42.4]]);
   // تنبيه قبل ما تنتهي الرخصة أو أوراق السيارة (مرة باليوم)
   sb.rpc('my_car').then(function (r) {
     var c = r.data || {}, msgs = [];
@@ -162,7 +163,7 @@ window.rideHome = async function (sb, driver) {
     })).addTo(map);
     heatBtn.style.background = '#0E8040';
   };
-  load('script', { src: 'map.js?v=3' }).then(function () { niceMap(map, load); });
+  load('script', { src: 'map.js?v=4' }).then(function () { niceMap(map, load); });
 
   onCaptainPos(function (p) {
       var first = !me;
@@ -343,7 +344,7 @@ window.rideHome = async function (sb, driver) {
       ping('ride');
       if (r.error) { btn.disabled = false; return showBill(r.error.message); }
       net(true);
-      if (step[1] === 'finished') { window._billInfo = { km: act.km, from: t.pickup_name, to: t.dest_name, min: t.started_at ? Math.round((Date.now() - new Date(t.started_at).getTime()) / 60000) : null }; curTrip = null; lsSet('cap_ride', null); waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
+      if (step[1] === 'finished') { if (window.sendPath) sendPath(t.trip_id); window._billInfo = { km: act.km, from: t.pickup_name, to: t.dest_name, min: t.started_at ? Math.round((Date.now() - new Date(t.started_at).getTime()) / 60000) : null }; curTrip = null; lsSet('cap_ride', null); waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
       refresh();
     };
     if (t.status === 'arrived') {
@@ -518,6 +519,23 @@ window.rideHome = async function (sb, driver) {
   function save() { try { localStorage.setItem('wait_' + id, total); localStorage.setItem('km_' + id, km); } catch (e) {} }
   // العداد: كيلومترات من الـ GPS وقت الرحلة (لطلبات بدون وجهة بينحسب السعر منها)
   var km = 0, meter = false, kmPt = null, reportedKm = -1;
+  // طريق الرحلة: نقطة كل 30 متر تقريبًا، بتنحفظ بالموبايل وبتنبعت آخر الرحلة (حتى لو بعد ما يرجع النت)
+  var path = [];
+  function loadPath(i) { try { return JSON.parse(localStorage.getItem('path_' + i) || '[]'); } catch (e) { return []; } }
+  function addPt(la, lo) {
+    var l = path[path.length - 1];
+    if (l && Math.hypot((la - l[0]) * 111320, (lo - l[1]) * 111320 * Math.cos(la * Math.PI / 180)) < 30) return;
+    path.push([+la.toFixed(5), +lo.toFixed(5)]);
+    if (path.length > 2500) path = path.filter(function (p, k) { return k % 2 === 0 || k === path.length - 1; });
+    try { localStorage.setItem('path_' + id, JSON.stringify(path)); } catch (e) {}
+  }
+  window.sendPath = function (i) {
+    var pts = i === id ? path : loadPath(i);
+    if (!pts.length || !window._sb) return;
+    _sb.rpc('save_trip_path', { p_trip: i, p_path: pts }).then(function (r) {
+      if (!r.error || !/fetch|network|Failed/i.test(r.error.message || '')) { try { localStorage.removeItem('path_' + i); } catch (e) {} }
+    }, function () {});
+  };
   var F = { opening_fee: 140, min_fare: 200, free_km: 2, per_km: 140 };
   function fare(k) { return Math.round(Math.max(F.min_fare, F.opening_fee + Math.max(0, k - F.free_km) * F.per_km)); }
   window.meterFare = function (k) { return fare(+k || 0); };
@@ -526,11 +544,11 @@ window.rideHome = async function (sb, driver) {
     if (!id) return;
     var c = p.coords;
     if (c.accuracy && c.accuracy > 40) return;
-    if (!kmPt) { kmPt = { la: c.latitude, lo: c.longitude, t: p.timestamp }; return; }
+    if (!kmPt) { kmPt = { la: c.latitude, lo: c.longitude, t: p.timestamp }; if (started) addPt(c.latitude, c.longitude); return; }
     var d = Math.hypot((c.latitude - kmPt.la) * 111320, (c.longitude - kmPt.lo) * 111320 * Math.cos(c.latitude * Math.PI / 180));
     if (d < 20) return;
     var dt = Math.max(1, (p.timestamp - kmPt.t) / 1000);
-    if (d / dt < 55) { km += d / 1000; save(); }
+    if (d / dt < 55) { km += d / 1000; save(); if (started) addPt(c.latitude, c.longitude); }
     kmPt = { la: c.latitude, lo: c.longitude, t: p.timestamp };
   }
   var rate = 20, reported = 0, reportedAt = 0;
@@ -546,8 +564,10 @@ window.rideHome = async function (sb, driver) {
   }
   function awake() { if (id && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); }
   window.waitSecs = function (i) { return Math.floor(i === id ? total : load(i)); };
+  var started = false;
   window.waitTrip = function (i, m, serverKm) {
     if (i === id) return;
+    started = !!i; path = i ? loadPath(i) : [];
     id = i; anchor = null; still = 0; total = i ? load(i) : 0;
     meter = !!m; reportedKm = -1;
     kmPt = i && lastPos ? { la: lastPos.coords.latitude, lo: lastPos.coords.longitude, t: lastPos.timestamp } : null; km = i ? Math.max(load(i, 'km_'), +serverKm || 0) : 0;
