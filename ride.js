@@ -148,6 +148,7 @@ window.rideHome = async function (sb, driver) {
     p.innerHTML = '';
     clearRoute();
     add(p, 'b', list.length ? 'طلبات جديدة' : 'بانتظار الطلبات...');
+    if (!me) add(p, 'div', 'فعّل الموقع لتشوف الطلبات القريبة منك بس', 'rcard');
     list.forEach(function (o) {
       var c = add(p, 'div', '', 'rcard');
       add(c, 'div', 'من: ' + (o.pickup_name || '-'));
@@ -177,7 +178,8 @@ window.rideHome = async function (sb, driver) {
       if (!data) {
         var o = await sb.from('orders').select('*').eq('status', 'pending').order('created_at', { ascending: false }).limit(10);
         if (o.error) throw o.error;
-        data = o.data; render = showOrders;
+        data = me && window.filterOrdersWithin2Km ? filterOrdersWithin2Km(me[0], me[1], o.data) : o.data;
+        render = showOrders;
       }
       var sign = JSON.stringify(data);
       if (sign !== shown) { shown = sign; render(data); map.invalidateSize(); }
@@ -256,7 +258,7 @@ function makeSwipe(btn) {
   var from = null;
   s.oninput = function () { if (from === null) from = +s.value; };
   s.onchange = function () {
-    if (from !== null && from < 30 && +s.value >= 90 && !btn.disabled) btn.onclick();
+    if (from !== null && from < 30 && +s.value >= 90 && !btn.disabled) btn.click();
     from = null; s.value = 0;
   };
   box.append(label, s);

@@ -58,13 +58,6 @@
     };
   }
 
-  function sent(em) {
-    view('تأكد من إيميلك 📧',
-      '<p style="text-align:center;line-height:1.8">بعتنا رابط تأكيد على<br><b>' + em + '</b><br>اضغط الرابط وارجع للتطبيق.<br><small>إذا ما وصل شوف مجلد Spam</small></p>'
-      + '<button id="back">رجوع لتسجيل الدخول</button>');
-    $('back').onclick = login;
-  }
-
   function forgot() {
     view('نسيت كلمة السر',
       '<p style="text-align:center">اكتب إيميلك وبنبعتلك رابط</p>'
@@ -195,13 +188,8 @@
       return;
     }
     var d = (await sb.from('drivers').select('*').eq('id', u.id).single()).data;
-    var nm = d.first_name || d.name || '';
-    if (d.approval === 'approved') { var s = document.createElement('script'); s.src = 'ride.js?v=2'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); return;
-      view('أهلاً ' + nm + ' 🚕',
-        '<p style="text-align:center;line-height:1.8">' + (d.car_type || '') + '<br>' + (d.plate || '') + '</p>' +
-        '<p style="text-align:center;color:#4c4">حسابك مفعّل ✓</p>' +
-        '<button id="lo">تسجيل الخروج</button>');
-      $('lo').onclick = function () { sb.auth.signOut(); };
+    if (d.approval === 'approved') {
+      var s = document.createElement('script'); s.src = 'ride.js?v=3'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s);
     } else if (d.approval === 'suspended') {
       msgScreen('الحساب موقوف', 'تم إيقاف حسابك. تواصل مع الإدارة.', '#f66');
     } else if (!d.id_url || !d.license_url || !d.vehicle_url) {
