@@ -33,7 +33,8 @@
   function login() {
     view('<span class="cap-logo">🚕</span>يلا توصيله · كابتن<span class="cap-tag">اشتغل بوقتك، واربح من كل مشوار</span>',
       inp('e', 'الإيميل', 'email') + inp('p', 'كلمة السر', 'password')
-      + '<button class="p" id="go">دخول</button><button id="new">تسجيل كابتن جديد</button><button id="fg" style="border:none">نسيت كلمة السر؟</button>');
+      + '<button class="p" id="go">دخول</button><button id="new">تسجيل كابتن جديد</button><button id="fg" style="border:none">نسيت كلمة السر؟</button><button id="lng" data-nolang="1" style="border:none;font-size:13px;opacity:.8">' + ((window.ylLang || 'ar') === 'en' ? 'عربي' : 'English') + '</button>');
+    $('lng').onclick = function () { if (window.setLang) setLang((window.ylLang || 'ar') === 'en' ? 'ar' : 'en'); };
     $('go').onclick = async function () {
       var r = await sb.auth.signInWithPassword({ email: $('e').value.trim(), password: $('p').value });
       if (r.error) msg(r.error.message.indexOf('not confirmed') > -1 ? 'اضغط رابط التأكيد اللي وصلك على الإيميل أول' : 'الإيميل أو كلمة السر غلط');

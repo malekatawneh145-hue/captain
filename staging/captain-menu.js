@@ -306,7 +306,10 @@
           '<label>اللون</label><input type="text" id="cmCc" maxlength="30" value="' + esc(c.color && c.color !== '-' ? c.color : '') + '">' +
           '<label>رقم اللوحة</label><input type="text" id="cmCp" maxlength="20" value="' + esc(c.plate && c.plate !== '-' ? c.plate : '') + '">' +
           '<button class="act gold" id="cmCar">حفظ السيارة</button></div>' +
+          '<div class="card"><b>اللغة</b><div style="display:flex;gap:8px;margin-top:8px">' +
+            ['ar', 'en'].map(function (l) { return '<button class="act dk" data-nolang="1" data-lang="' + l + '" style="margin:0;' + ((window.ylLang || 'ar') === l ? 'border-color:#3DDC84' : '') + '">' + (l === 'ar' ? 'عربي' : 'English') + '</button>'; }).join('') + '</div></div>' +
           '<button id="cmDel" style="display:block;margin:22px auto;border:0;background:none;color:#ff8a8a;font:700 14px Cairo,sans-serif;text-decoration:underline">حذف حسابي</button>';
+        Array.prototype.forEach.call(pb.querySelectorAll('[data-lang]'), function (b) { b.onclick = function () { var l = b.getAttribute('data-lang'); if (l !== (window.ylLang || 'ar') && window.setLang) setLang(l); }; });
         function here() { return new Promise(function (ok) { navigator.geolocation ? navigator.geolocation.getCurrentPosition(function (p) { ok([p.coords.latitude, p.coords.longitude]); }, function () { ok(null); }, { timeout: 10000 }) : ok(null); }); }
         async function goHome(useSaved) {
           var ll = useSaved && c.home_lat != null ? [c.home_lat, c.home_lng] : await here();
