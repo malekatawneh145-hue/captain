@@ -536,6 +536,26 @@ window.rideHome = async function (sb, driver) {
       if (!r.error || !/fetch|network|Failed/i.test(r.error.message || '')) { try { localStorage.removeItem('path_' + i); } catch (e) {} }
     }, function () {});
   };
+  // مسارات علقت بالموبايل (النت انقطع وقت الإرسال): منبعتها مرة لما يفتح التطبيق، والسيرفر بيرفض القديم فبتنمسح
+  setTimeout(function () {
+    if (!navigator.onLine) return;
+    try {
+      // ما منلمس الرحلة الحالية ولا رحلة لسا إنهاؤها مستني النت
+      var busy = {}, r = JSON.parse(localStorage.getItem('cap_ride') || 'null'), q = JSON.parse(localStorage.getItem('cap_q') || '[]') || [];
+      if (r && r.trip_id) busy[r.trip_id] = 1;
+      q.forEach(function (a) { if (a && a.trip) busy[a.trip] = 1; });
+      if (id) busy[id] = 1;
+      var ids = Object.keys(localStorage).filter(function (k) { return k.indexOf('path_') === 0 && !busy[k.slice(5)]; }).map(function (k) { return k.slice(5); });
+      if (!ids.length || !window._sb) return;
+      // بنسأل السيرفر: المخلّصة منبعت مسارها، والملغية منمسحها، والشغّالة منتركها
+      _sb.from('trips').select('id,status').in('id', ids).then(function (res) {
+        (res.data || []).forEach(function (t) {
+          if (t.status === 'finished') window.sendPath(t.id);
+          else if (t.status === 'cancelled') { try { localStorage.removeItem('path_' + t.id); } catch (e) {} }
+        });
+      }, function () {});
+    } catch (e) {}
+  }, 20000);
   var F = { opening_fee: 140, min_fare: 200, free_km: 2, per_km: 140 };
   function fare(k) { return Math.round(Math.max(F.min_fare, F.opening_fee + Math.max(0, k - F.free_km) * F.per_km)); }
   window.meterFare = function (k) { return fare(+k || 0); };
