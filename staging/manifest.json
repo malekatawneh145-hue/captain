@@ -1,0 +1,34 @@
+{
+ "name": "Yalla Captain (تجربة)",
+ "short_name": "Yalla Captain (تجربة)",
+ "description": "تطبيق الكباتن: استلم طلبات قريبة منك",
+ "id": "/captain/staging/",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "lang": "ar",
+ "dir": "rtl",
+ "background_color": "#0B4F0E",
+ "theme_color": "#15110F",
+ "icons": [
+  {
+   "src": "icon-192.png?v=4",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png?v=4",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable.png?v=4",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

@@ -1,0 +1,432 @@
+window.rideHome = async function (sb, driver) {
+  if (document.getElementById('ride')) return;
+  function load(tag, attr) {
+    return new Promise(function (ok, no) {
+      var e = document.createElement(tag);
+      Object.assign(e, attr);
+      e.onload = ok; e.onerror = no;
+      document.head.appendChild(e);
+    });
+  }
+  var root = document.createElement('div');
+  root.id = 'ride';
+  root.dir = 'rtl';
+  root.innerHTML =
+    '<style>' +
+    '#ride{position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-family:Cairo,sans-serif}' +
+    '#rtop{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px 70px}' +
+    '#rtop b{font-size:17px}' +
+    '#rmap{flex:1;min-height:0;background:#2a2320}' +
+    '#rpanel{padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:58%;overflow:auto;background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.4)}' +
+    '#ride button,#ride a.b{width:auto;margin:0;border:0;border-radius:14px;padding:10px 14px;background:var(--card2);color:var(--ink);font:700 15px Cairo,sans-serif;text-decoration:none;display:inline-flex;align-items:center;gap:6px}' +
+    '#ride #ronline{border-radius:999px;padding:8px 16px}' +
+    '#ride #rout{display:none}' +
+    '#ride button.big{width:100%;justify-content:center;background:var(--brand);color:#fff;padding:18px;margin-top:12px;font-size:18px}' +
+    '.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}' +
+    '.rh{font-size:18px;margin-bottom:4px}' +
+    '.rbox{flex:1;background:var(--card2);border-radius:16px;padding:10px;text-align:center;color:var(--muted);font-size:13px}' +
+    '.rbox b{display:block;color:var(--gold);font-size:22px;margin-top:2px}' +
+    '.rcard{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:12px;line-height:1.9}' +
+    '.rprice{font-size:26px;font-weight:700;color:var(--gold)}' +
+    '.rmut{color:var(--muted);font-size:14px}' +
+    '.rpt{display:flex;gap:10px;align-items:flex-start}.rpt i{width:10px;height:10px;border-radius:50%;margin-top:10px;flex:none}' +
+    '.rpt.a i{background:var(--ok)}.rpt.b i{background:var(--brand)}' +
+    '#ride a.wa{background:#1FA855;color:#fff}' +
+    '</style>' +
+    '<div id="rtop"><b id="rname"></b><button id="ronline"></button><button id="rout">تسجيل الخروج</button></div>' +
+    '<div id="rmap"></div><div id="rpanel">جاري التحميل...</div>';
+  document.body.appendChild(root);
+  var q = function (id) { return document.getElementById(id); };
+  q('rname').textContent = 'أهلاً ' + (driver.first_name || driver.name || '') + ' 🚕';
+
+  // تحديث فوري: لما كابتن يقبل طلب أو زبون يطلب/يلغي، الكل بيحدّث قائمته بنفس اللحظة
+  // (الرسالة بس بتقول "حدّث"، والقائمة نفسها دايماً بتيجي من السيرفر)
+  var live = sb.channel('yl-live'), lastLive = 0;
+  live.on('broadcast', { event: 'orders' }, function () {
+    var now = Date.now(); if (now - lastLive < 800) return; lastLive = now;
+    shown = null; refresh();
+  }).subscribe();
+  function ping(ev) { try { live.send({ type: 'broadcast', event: ev, payload: {} }); } catch (e) {} }
+  window.ylPing = ping;
+
+  var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, curTrip = null;
+  // متصل / غير متصل: غير المتصل ما بيستلم طلبات وما بيطلع للزبائن
+  var online = localStorage.getItem('cap_online') !== '0';
+  function paintOnline() {
+    var b = q('ronline');
+    b.textContent = online ? '🟢 متصل' : '⚫ غير متصل';
+    b.style.background = online ? '#1fa855' : '#444';
+    b.style.color = '#fff';
+  }
+  paintOnline();
+  sb.rpc('set_my_online', { p_online: online }).then(function () {});
+  // الشاشة بتضل شغّالة وهو متصل، مشان يوصله الطلب ويرن
+  var lock = null;
+  function keepAwake() {
+    if (!online || document.hidden || !navigator.wakeLock || lock) return;
+    navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+  keepAwake();
+  q('ronline').onclick = function () {
+    online = !online;
+    if (online) { window.ylAskNotify && ylAskNotify(); keepAwake(); }
+    else if (lock) { lock.release(); lock = null; }
+    localStorage.setItem('cap_online', online ? '1' : '0');
+    paintOnline();
+    sb.rpc('set_my_online', { p_online: online }).then(function () {});
+    shown = null; refresh();
+  };
+
+  q('rout').onclick = async function () {
+    await sb.rpc('set_my_online', { p_online: false });
+    alive = false;
+    clearInterval(timer);
+    await sb.auth.signOut();
+    location.reload();
+  };
+
+  try {
+    await load('link', { rel: 'stylesheet', href: 'vendor/leaflet.css' });
+    await load('script', { src: 'vendor/leaflet.js' });
+  } catch (e) {
+    q('rpanel').textContent = 'ما تحملت الخريطة، افحص النت وحدّث الصفحة';
+    return;
+  }
+  map = L.map('rmap').setView([33.5138, 36.2765], 13);
+  load('script', { src: 'map.js?v=2' }).then(function () { niceMap(map, load); });
+
+  onCaptainPos(function (p) {
+      var first = !me;
+      me = [p.coords.latitude, p.coords.longitude];
+      if (!meMark) meMark = L.marker(me, { icon: L.divIcon({ className: 'carIc', html: '<div style=font-size:32px>🚗</div>', iconSize: [32, 32], iconAnchor: [16, 16] }) }).addTo(map);
+      else meMark.setLatLng(me);
+      if (first) { map.setView(me, 15); shown = null; refresh(); }
+      sendLoc(10000);
+  });
+
+  // بنبعت الموقع كل 10 ثواني وقت الحركة، وكل 30 ثانية لو الكابتن واقف (ليضل ظاهر للزبائن)
+  function sendLoc(gap) {
+    if (!me || !(online || curTrip) || Date.now() - lastSent < gap) return;
+    lastSent = Date.now();
+    sb.rpc('update_my_location', { p_lat: me[0], p_lng: me[1] }).then(function () {});
+  }
+
+  function add(parent, tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text) e.textContent = text;
+    if (cls) e.className = cls;
+    parent.appendChild(e);
+    return e;
+  }
+
+  function clearRoute() {
+    if (goalMark) map.removeLayer(goalMark);
+    if (line) map.removeLayer(line);
+    goalMark = line = routed = null;
+  }
+
+  async function drawRoute(goal) {
+    var key = goal.join();
+    if (routed === key) return;
+    clearRoute();
+    routed = key;
+    goalMark = L.marker(goal, { icon: L.divIcon({ className: '', iconSize: [30, 40], iconAnchor: [15, 40],
+      html: '<svg width="30" height="40" viewBox="0 0 28 38"><path d="M14 1C7.4 1 2 6.4 2 13c0 9.2 12 24 12 24s12-14.8 12-24C26 6.4 20.6 1 14 1z" fill="#C9483F" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg>' }) }).addTo(map);
+    if (!me) { map.setView(goal, 15); routed = null; return; }
+    var pts = [me, goal], km = map.distance(me, goal) / 1000, min = null;
+    try {
+      var j = await (await fetch('https://router.project-osrm.org/route/v1/driving/' +
+        me[1] + ',' + me[0] + ';' + goal[1] + ',' + goal[0] + '?overview=full&geometries=geojson')).json();
+      pts = j.routes[0].geometry.coordinates.map(function (c) { return [c[1], c[0]]; });
+      km = j.routes[0].distance / 1000;
+      min = Math.ceil(j.routes[0].duration / 60);
+    } catch (e) {}
+    if (routed !== key) return;
+    if (line) map.removeLayer(line);
+    line = L.polyline(pts, { color: '#C9483F', weight: 5 }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [30, 30] });
+    if (q('rkm')) q('rkm').textContent = km.toFixed(1) + ' كم';
+    if (q('rmin')) q('rmin').textContent = min === null ? '-' : min + ' دقيقة';
+  }
+
+  function showRide(t) {
+    var p = q('rpanel');
+    p.innerHTML = '';
+    var top = add(p, 'div', '', 'rrow');
+    add(top, 'b', '👤 ' + (t.name || 'زبون'), 'rh');
+    var links = add(top, 'div', '', 'rrow');
+    var phone = String(t.phone || '').replace(/\D/g, '');
+    if (phone) {
+      [['💬 واتساب', 'https://wa.me/' + phone.replace(/^00/, '').replace(/^0/, '963')],
+       ['📞 اتصال', 'tel:' + phone]].forEach(function (x) {
+        var a = add(links, 'a', x[0], 'b');
+        a.href = x[1];
+        if (x[0] === '💬 واتساب') { a.target = '_blank'; a.classList.add('wa'); }
+      });
+    }
+    var started = t.status === 'started';
+    waitTrip(started ? t.trip_id : null, t.price == null, t.meter_km);
+    add(p, 'div', (started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')) +
+      ' | الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س') +
+      (t.promo_code ? ' | 🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' ل.س والباقي على التطبيق' : ' (بينحسب آخر الرحلة)') : ''), 'rcard');
+    var boxes = add(p, 'div', '', 'rrow');
+    boxes.style.marginTop = '10px';
+    [['الوقت', 'rmin'], ['المسافة', 'rkm']].forEach(function (x) {
+      var b = add(boxes, 'div', x[0], 'rbox');
+      add(b, 'b', '-').id = x[1];
+    });
+    var lat = started ? t.dest_lat : t.pickup_lat, lng = started ? t.dest_lng : t.pickup_lng;
+    clearRoute();
+    if (lat != null && lng != null) {
+      var nav = add(boxes, 'a', '🧭 ملاحة', 'b');
+      nav.href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+      nav.target = '_blank';
+      drawRoute([Number(lat), Number(lng)]);
+    }
+    var step = t.status === 'coming' ? ['وصلت للزبون', 'arrived']
+      : t.status === 'arrived' ? ['بدء الرحلة', 'started'] : ['إنهاء الرحلة', 'finished'];
+    var btn = add(p, 'button', step[0], 'big');
+    btn.onclick = async function () {
+      btn.disabled = true;
+      var r = await sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id), p_km: meterKm(t.trip_id) });
+      ping('ride');
+      if (r.error) { btn.disabled = false; return showBill(r.error.message); }
+      if (step[1] === 'finished') { curTrip = null; waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
+      refresh();
+    };
+    if (t.status === 'coming' || t.status === 'arrived') {
+      var cx = add(p, 'button', 'إلغاء الرحلة');
+      cx.style.cssText = 'width:100%;justify-content:center;margin-top:10px;background:transparent;border:1.5px solid var(--line);color:var(--muted)';
+      cx.onclick = askCancel;
+    }
+  }
+
+  // تنبيه لما يوصل طلب جديد ما شفناه قبل
+  var seenOrders = {};
+  function alertNew(list) {
+    var fresh = list.filter(function (o) { return !seenOrders[o.id]; });
+    list.forEach(function (o) { seenOrders[o.id] = 1; });
+    if (fresh.length && window.ylAlert) {
+      var o = fresh[0];
+      ylAlert({ title: 'طلب جديد 🚕', tag: 'order', body: (o.price == null ? 'بدون وجهة (بالعداد)' : o.price + ' ل.س') + ' · من ' + (o.pickup_name || '-') });
+    }
+  }
+
+  // الكابتن بيلغي الرحلة مع السبب
+  var CANCEL_REASONS = ['الزبون ما طلع / ما إجا', 'ما قدرت أتواصل مع الزبون', 'الزبون طلب مني ألغي', 'العنوان غلط أو بعيد كثير', 'عطل بالسيارة', 'سبب ثاني'];
+  function askCancel() {
+    var bg = document.createElement('div');
+    bg.id = 'rcx';
+    bg.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;direction:rtl;font-family:Cairo,sans-serif';
+    var bx = add(bg, 'div');
+    bx.style.cssText = 'width:100%;max-height:88vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))';
+    add(bx, 'b', 'ليش بدك تلغي الرحلة؟').style.cssText = 'display:block;font-size:20px';
+    add(bx, 'div', 'الزبون رح يشوف السبب', 'rmut').style.marginBottom = '10px';
+    var pick = null, other = document.createElement('textarea'), ok = document.createElement('button');
+    CANCEL_REASONS.forEach(function (t) {
+      var b = add(bx, 'button', t);
+      b.setAttribute('data-r', '1');
+      b.style.cssText = 'display:block;width:100%;text-align:right;margin:0 0 8px;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);font:700 15px Cairo,sans-serif';
+      b.onclick = function () {
+        pick = t;
+        bx.querySelectorAll('button[data-r]').forEach(function (x) { x.style.borderColor = 'var(--line)'; });
+        b.style.borderColor = 'var(--gold)';
+        other.style.display = t === 'سبب ثاني' ? 'block' : 'none';
+        ok.disabled = false; ok.style.opacity = 1;
+      };
+    });
+    other.placeholder = 'اكتب السبب...'; other.maxLength = 150;
+    other.style.cssText = 'display:none;width:100%;box-sizing:border-box;min-height:60px;margin-bottom:8px;padding:10px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);font:600 15px Cairo,sans-serif';
+    bx.appendChild(other);
+    ok.className = 'rok'; ok.textContent = 'تأكيد إلغاء الرحلة'; ok.disabled = true;
+    ok.style.cssText = 'display:block;width:100%;padding:16px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:800 17px Cairo,sans-serif;opacity:.45';
+    bx.appendChild(ok);
+    var no = add(bx, 'button', 'رجوع');
+    no.style.cssText = 'display:block;width:100%;padding:14px;margin-top:8px;border:0;background:none;color:var(--ink);font:800 16px Cairo,sans-serif';
+    no.onclick = function () { bg.remove(); };
+    ok.onclick = async function () {
+      ok.disabled = true; ok.textContent = 'عم نلغي...';
+      var reason = pick === 'سبب ثاني' && other.value.trim() ? other.value.trim() : pick;
+      var r = await sb.rpc('driver_cancel_trip', { p_reason: reason });
+      ping('ride');
+      bg.remove();
+      if (r.error) { showBill(r.error.message.indexOf('nothing_to_cancel') > -1 ? 'ما بتقدر تلغي، الرحلة بلشت أو خلصت' : 'ما زبط الإلغاء، جرّب كمان مرة'); }
+      else { curTrip = null; waitTrip(null); showBill('انلغت الرحلة ✅ وصار فيك تستلم طلبات'); }
+      shown = null; refresh();
+    };
+    document.body.appendChild(bg);
+  }
+
+  function showOrders(list) {
+    waitTrip(null);
+    alertNew(list);
+    var p = q('rpanel');
+    p.innerHTML = '';
+    clearRoute();
+    add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : 'بانتظار طلبات قريبة... 🕐', 'rh');
+    if (!me) add(p, 'div', 'فعّل الموقع لتشوف الطلبات القريبة منك بس', 'rcard');
+    list.forEach(function (o) {
+      var c = add(p, 'div', '', 'rcard');
+      var hd = add(c, 'div', '', 'rrow');
+      add(hd, 'span', o.price == null ? 'بالعداد 🚕' : o.price + ' ل.س', 'rprice');
+      if (o.km != null) add(hd, 'span', '📍 ' + Number(o.km).toFixed(1) + ' كم عنك', 'rmut');
+      var pa = add(c, 'div', '', 'rpt a'); add(pa, 'i'); add(pa, 'span', 'من: ' + (o.pickup_name || '-'));
+      var pb = add(c, 'div', '', 'rpt b'); add(pb, 'i'); add(pb, 'span', 'إلى: ' + (o.dest_name || '-'));
+      var btn = add(c, 'button', 'قبول الرحلة', 'big');
+      btn.onclick = async function () {
+        btn.disabled = true;
+        var r = await sb.rpc('accept_order', { p_order_id: o.id });
+        ping('orders'); ping('ride');
+        if (r.error) {
+          var m = r.error.message;
+          showBill(m.indexOf('own_order') > -1 ? 'هاد طلبك إنت، ما بتقدر تقبله' : m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m);
+          shown = null;
+        }
+        refresh();
+      };
+    });
+  }
+
+  async function refresh() {
+    if (!alive || busy) return;
+    busy = true;
+    try {
+      var r = await sb.rpc('current_ride');
+      if (r.error) throw r.error;
+      var data = r.data, render = showRide;
+      if (data) curTrip = data.trip_id;
+      else if (curTrip) { curTrip = null; showBill('الزبون ألغى الرحلة ❌'); window.ylAlert && ylAlert({ title: 'الزبون ألغى الرحلة', tones: [660, 440], tag: 'trip' }); }
+      if (!data && !online) {
+        data = 'offline';
+        render = function () {
+          waitTrip(null); clearRoute();
+          var p = q('rpanel'); p.innerHTML = '';
+          add(p, 'b', 'أنت غير متصل');
+          add(p, 'div', 'اضغط "غير متصل" فوق لتصير متصل وتستلم طلبات', 'rcard');
+        };
+      } else if (!data) {
+        var o = await sb.rpc('available_orders', { p_lat: me ? me[0] : null, p_lng: me ? me[1] : null });
+        if (o.error) throw o.error;
+        data = o.data || [];
+        render = showOrders;
+      }
+      var sign = JSON.stringify(data);
+      if (sign !== shown) { shown = sign; render(data); map.invalidateSize(); }
+    } catch (e) {
+      shown = null;
+      q('rpanel').textContent = 'صار خطأ: ' + (e.message || e);
+    } finally {
+      busy = false;
+    }
+  }
+  refresh();
+  timer = setInterval(function () { refresh(); sendLoc(30000); }, 5000);
+};
+
+(function () {
+  var id = null, pos = null, anchor = null, still = 0, total = 0, last = Date.now();
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;top:60px;left:10px;z-index:9999;background:#222;color:#fff;padding:8px 12px;border-radius:10px;display:none;white-space:pre-line';
+  document.body.appendChild(box);
+  function load(i, k) { try { return +localStorage.getItem((k || 'wait_') + i) || 0; } catch (e) { return 0; } }
+  function save() { try { localStorage.setItem('wait_' + id, total); localStorage.setItem('km_' + id, km); } catch (e) {} }
+  // العداد: كيلومترات من الـ GPS وقت الرحلة (لطلبات بدون وجهة بينحسب السعر منها)
+  var km = 0, meter = false, kmPt = null, reportedKm = -1;
+  var F = { opening_fee: 140, min_fare: 200, free_km: 2, per_km: 140 };
+  function fare(k) { return Math.round(Math.max(F.min_fare, F.opening_fee + Math.max(0, k - F.free_km) * F.per_km)); }
+  window.meterKm = function (i) { return i === id ? Math.round(km * 1000) / 1000 : load(i, 'km_'); };
+  function track(p) {
+    if (!id) return;
+    var c = p.coords;
+    if (c.accuracy && c.accuracy > 40) return;
+    if (!kmPt) { kmPt = { la: c.latitude, lo: c.longitude, t: p.timestamp }; return; }
+    var d = Math.hypot((c.latitude - kmPt.la) * 111320, (c.longitude - kmPt.lo) * 111320 * Math.cos(c.latitude * Math.PI / 180));
+    if (d < 20) return;
+    var dt = Math.max(1, (p.timestamp - kmPt.t) / 1000);
+    if (d / dt < 55) { km += d / 1000; save(); }
+    kmPt = { la: c.latitude, lo: c.longitude, t: p.timestamp };
+  }
+  var rate = 20, reported = 0, reportedAt = 0;
+  setTimeout(function () { if (window._sb) _sb.from('fare_settings').select('*').limit(1).maybeSingle().then(function (r) { if (r.data) { if (r.data.wait_per_minute != null) rate = r.data.wait_per_minute; ['opening_fee', 'min_fare', 'free_km', 'per_km'].forEach(function (k) { if (r.data[k] != null) F[k] = +r.data[k]; }); } }); }, 2000);
+  function fee(s) { return Math.floor(s / 60) * rate; }
+  // بنبعت عداد الانتظار للسيرفر مشان الزبون يشوفه
+  function report() {
+    var s = Math.floor(total);
+    var k = Math.round(km * 1000) / 1000;
+    if (!id || !window._sb || (s === reported && k === reportedKm) || Date.now() - reportedAt < 20000) return;
+    reported = s; reportedKm = k; reportedAt = Date.now();
+    _sb.rpc('report_wait', { p_trip: id, p_seconds: s, p_km: k }).then(function () {});
+  }
+  function awake() { if (id && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); }
+  window.waitSecs = function (i) { return Math.floor(i === id ? total : load(i)); };
+  window.waitTrip = function (i, m, serverKm) {
+    if (i === id) return;
+    id = i; anchor = null; still = 0; total = i ? load(i) : 0;
+    meter = !!m; reportedKm = -1;
+    kmPt = i && lastPos ? { la: lastPos.coords.latitude, lo: lastPos.coords.longitude, t: lastPos.timestamp } : null; km = i ? Math.max(load(i, 'km_'), +serverKm || 0) : 0;
+    box.style.display = i && meter ? 'block' : 'none';
+    awake();
+  };
+  window.waitDone = function (i, price, promo) {
+    waitTrip(null);
+    try { localStorage.removeItem('wait_' + i); localStorage.removeItem('km_' + i); } catch (e) {}
+    // السعر النهائي من السيرفر (فيه الوقوف، ولطلبات العداد فيه الكيلومترات)
+    if (price != null) showBill('المبلغ المطلوب من الزبون: ' + Number(price) + ' ل.س' + (promo ? '\n🎟️ الزبون استعمل كود خصم، الفرق على حساب التطبيق' : ''));
+  };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) awake(); });
+  // متابعة موقع وحدة للتطبيق كله (متابعتين بنفس الوقت ممكن الثانية ما يوصلها موقع إذا الكابتن واقف)
+  var posListeners = [], lastPos = null;
+  window.onCaptainPos = function (f) { posListeners.push(f); if (lastPos) f(lastPos); };
+  if (navigator.geolocation) navigator.geolocation.watchPosition(function (p) {
+    pos = p.coords; lastPos = p; track(p);
+    posListeners.forEach(function (f) { try { f(p); } catch (e) {} });
+  }, function () {}, { enableHighAccuracy: true });
+  setInterval(function () {
+    var now = Date.now(), dt = (now - last) / 1000;
+    last = now;
+    if (!id || !pos) return;
+    if (dt > 10) { anchor = null; still = 0; return; }
+    var far = !anchor || Math.hypot((pos.latitude - anchor.latitude) * 111320,
+      (pos.longitude - anchor.longitude) * 111320 * Math.cos(pos.latitude * Math.PI / 180)) > 25;
+    if (far) { anchor = pos; still = 0; }
+    else { still += dt; } // ما في أجرة على الوقف
+    report();
+    if (meter) box.textContent = '🚕 العداد: ' + km.toFixed(1) + ' كم · ' + fare(km) + ' ل.س';
+  }, 1000);
+})();
+
+function showBill(text) {
+  var bg = document.createElement('div');
+  bg.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center';
+  var card = document.createElement('div');
+  card.style.cssText = 'font:600 17px Cairo,sans-serif;background:#fff;color:#222;border-radius:16px;padding:24px;width:80%;text-align:center;direction:rtl';
+  var p = document.createElement('p');
+  p.textContent = text; p.style.whiteSpace = 'pre-line';
+  var ok = document.createElement('button');
+  ok.textContent = 'تم';
+  ok.style.cssText = 'width:100%;padding:12px;border:0;border-radius:10px;background:#C9483F;color:#fff;font:700 16px Cairo,sans-serif';
+  ok.onclick = function () { bg.remove(); };
+  card.append(p, ok);
+  bg.appendChild(card);
+  document.body.appendChild(bg);
+}
+
+function makeSwipe(btn) {
+  var box = document.createElement('div');
+  box.style.cssText = 'background:#BD5F5F;color:#fff;border-radius:12px;padding:12px;text-align:center';
+  var label = document.createElement('div');
+  label.textContent = 'اسحب: ' + btn.textContent;
+  var s = document.createElement('input');
+  s.type = 'range'; s.value = 0;
+  s.style.cssText = 'width:100%;direction:ltr;accent-color:#fff';
+  var from = null;
+  s.oninput = function () { if (from === null) from = +s.value; };
+  s.onchange = function () {
+    if (from !== null && from < 30 && +s.value >= 90 && !btn.disabled) btn.click();
+    from = null; s.value = 0;
+  };
+  box.append(label, s);
+  btn.style.display = 'none';
+  btn.after(box);
+}
