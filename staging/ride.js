@@ -227,7 +227,7 @@ window.rideHome = async function (sb, driver) {
     if (+o.passengers > 1) bits.push(o.passengers + ' ركاب');
     if (+o.bags > 0) bits.push(o.bags + (o.bags > 1 ? ' شنط' : ' شنطة'));
     var c = o.cust || {};
-    bits.push(+c.trips ? 'الزبون: ' + c.trips + ' رحلة' + (c.rating != null ? ' · ⭐ ' + c.rating : '') : 'زبون جديد');
+    bits.push(+c.trips ? 'الزبون: ' + c.trips + ' رحلة' + (c.rating != null ? ' · ⭐\u00A0' + c.rating : '') : 'زبون جديد');
     return bits.join(' · ');
   }
   function addExtras(parent, o) {
