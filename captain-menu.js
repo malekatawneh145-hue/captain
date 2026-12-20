@@ -142,7 +142,7 @@
         window.cmErr = r.error ? r.error.message : (r.data ? 'row' : 'norow');
         if (!r.data) { await sb().from('captains').insert({ id: uid, email: u.email }); r = await sb().from('captains').select('*').eq('id', uid).maybeSingle(); }
         cap = r.data || {}; cap.email = cap.email || u.email;
-        try { var dr = await sb().from('drivers').select('approval').eq('auth_id', uid).maybeSingle(); if (dr.data) { cap.is_approved = (dr.data.approval === 'approved'); } } catch (e) {}
+        try { var dr = await sb().from('drivers').select('approval,name,first_name,last_name,phone').eq('auth_id', uid).maybeSingle(); if (dr.data) { cap.is_approved = (dr.data.approval === 'approved'); cap.drv = dr.data; } } catch (e) {}
         var w = await sb().from('wallet_balance').select('balance').eq('captain_id', uid).maybeSingle();
         bal = w.data ? w.data.balance : 0;
       } catch (e) { window.cmErr = 'EXC ' + e.message; }
@@ -163,42 +163,66 @@
       if (r.error) throw r.error; return path;
     }
 
+    function drvName() { var d = cap.drv; if (!d) return ''; return d.name || ((d.first_name || '') + ' ' + (d.last_name || '')).trim(); }
     var pages = {
       profile: function () {
         openPanel('الملف الشخصي',
           '<div style="text-align:center"><div class="avatar" style="width:96px;height:96px;margin:0 auto">' + (cap.avatar_url ? '<img src="' + esc(cap.avatar_url) + '">' : userSvg) + '</div>' +
           '<label class="mut" style="text-align:center">تغيير الصورة</label><input type="file" accept="image/*" id="cmAv"></div>' +
-          '<label>الاسم</label><input type="text" id="cmN" value="' + esc(cap.full_name) + '">' +
-          '<label>رقم الهاتف</label><input type="tel" id="cmP" value="' + esc(cap.phone) + '">' +
+          '<label>الاسم</label><input type="text" id="cmN" value="' + esc(drvName() || cap.full_name) + '">' +
+          '<label>رقم الهاتف</label><input type="tel" id="cmP" value="' + esc((cap.drv && cap.drv.phone) || cap.phone) + '">' +
+          (cap.is_approved ? '<div class="mut" style="margin-top:6px">تغيير الاسم أو الرقم بيرجّع حسابك للمراجعة لحتى توافق الإدارة.</div>' : '') +
           '<label>الإيميل</label><input type="email" id="cmE" value="' + esc(cap.email) + '">' +
           '<button class="act gold" id="cmSave">حفظ</button>');
         $('#cmSave').onclick = async function () {
           try {
             var up = { full_name: $('#cmN').value.trim(), phone: $('#cmP').value.trim(), email: $('#cmE').value.trim() };
+            // الاسم والرقم اللي بيشوفهم الزبون والإدارة محفوظين بجدول drivers
+            var dv = cap.drv || {}, nmChanged = up.full_name !== (drvName() || ''), phChanged = up.phone !== (dv.phone || '');
+            if (cap.drv && (nmChanged || phChanged)) {
+              if (cap.is_approved && !confirm('تغيير الاسم أو الرقم بيرجّع حسابك للمراجعة، وما بتوصلك طلبات لحتى توافق الإدارة. متأكد؟')) return;
+              var parts = up.full_name.split(/\s+/), dp = {};
+              if (nmChanged) { dp.name = up.full_name; dp.first_name = parts[0] || ''; dp.last_name = parts.slice(1).join(' '); }
+              if (phChanged) dp.phone = up.phone;
+              var dr2 = await sb().from('drivers').update(dp).eq('auth_id', uid); if (dr2.error) throw dr2.error;
+              Object.assign(cap.drv, dp);
+            }
             var fl = $('#cmAv').files[0];
             if (fl) { await upload('avatars', uid + '/avatar.jpg', fl); up.avatar_url = sb().storage.from('avatars').getPublicUrl(uid + '/avatar.jpg').data.publicUrl + '?t=' + Date.now(); }
             var r = await sb().from('captains').update(up).eq('id', uid); if (r.error) throw r.error;
             Object.assign(cap, up); paint(); say('تم الحفظ');
-          } catch (e) { say('خطأ: ' + (e.message || e)); }
+          } catch (e) { say('ما انحفظ، جرّب كمان مرة'); if (window.logErr) logErr('profile save: ' + (e.message || e)); }
         };
       },
       docs: async function () {
+        // نفس مكان أوراق التسجيل (drivers + مخزن captain-docs) لحتى الإدارة تشوفها وتراجعها
         openPanel('المستندات', '<div class="mut">جاري التحميل...</div>');
-        var r = await sb().from('captain_documents').select('type,status').eq('captain_id', uid);
-        var st = {}; (r.data || []).forEach(function (d) { st[d.type] = d.status; });
-        var lab = { pending: 'قيد المراجعة', approved: 'مقبولة', rejected: 'مرفوضة' };
-        pb.innerHTML = [['license', 'رخصة الكابتن'], ['vehicle', 'رخصة المركبة']].map(function (d) {
-          return '<div class="card"><b>' + d[1] + '</b><div class="mut" style="margin:6px 0">' + (st[d[0]] ? lab[st[d[0]]] : 'لم تُرفع بعد') + '</div>' +
-            '<input type="file" accept="image/*" data-t="' + d[0] + '"></div>';
-        }).join('');
+        var r = await sb().from('drivers').select('id_url,license_url,vehicle_url,approval,license_expires,papers_expires').eq('auth_id', uid).maybeSingle();
+        var d = r.data || {};
+        var exp = function (x) { return x ? ' · بتنتهي ' + new Date(x).toLocaleDateString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn')) : ''; };
+        var ap = { approved: '✅ مقبولة', pending: '⏳ قيد المراجعة', rejected: '❌ مرفوضة، ارفعها من جديد', suspended: '⛔ الحساب موقوف' }[d.approval] || '';
+        var list = [['id_url', 'id', 'صورة الهوية', ''], ['license_url', 'license', 'صورة الرخصة', exp(d.license_expires)], ['vehicle_url', 'vehicle', 'صورة ترخيص السيارة', exp(d.papers_expires)]];
+        pb.innerHTML = (d.approval === 'approved' ? '<div class="mut" style="margin-bottom:10px">إذا رفعت ورقة جديدة، حسابك بيرجع للمراجعة وما بتوصلك طلبات لحتى توافق الإدارة.</div>' : '') +
+          list.map(function (x) {
+            return '<div class="card"><b>' + x[2] + '</b><div class="mut" style="margin:6px 0">' + (d[x[0]] ? ap + x[3] : 'لسا ما انرفعت') + '</div>' +
+              '<input type="file" accept="image/*" data-k="' + x[0] + '" data-t="' + x[1] + '"></div>';
+          }).join('');
         pb.querySelectorAll('input[type=file]').forEach(function (inp) {
           inp.onchange = async function () {
+            if (!inp.files[0]) return;
+            if (d.approval === 'approved' && !confirm('حسابك رح يرجع للمراجعة لحتى توافق الإدارة على الورقة الجديدة. متأكد؟')) { inp.value = ''; return; }
             try {
-              var t = inp.getAttribute('data-t'), p = uid + '/' + t + '.jpg';
-              await upload('documents', p, inp.files[0]);
-              var x = await sb().from('captain_documents').upsert({ captain_id: uid, type: t, image_path: p, status: 'pending' }, { onConflict: 'captain_id,type' });
-              if (x.error) throw x.error; say('تم رفع المستند'); pages.docs();
-            } catch (e) { say('خطأ: ' + (e.message || e)); }
+              say('جاري الرفع...');
+              var f = window.capShrink ? await capShrink(inp.files[0]) : inp.files[0];
+              var ext = ((f.name || 'x.jpg').split('.').pop() || 'jpg').toLowerCase();
+              var p = uid + '/' + inp.getAttribute('data-t') + '_' + Date.now() + '.' + ext;
+              var u1 = await sb().storage.from('captain-docs').upload(p, f);
+              if (u1.error) throw u1.error;
+              var patch = {}; patch[inp.getAttribute('data-k')] = p;
+              var x = await sb().from('drivers').update(patch).eq('auth_id', uid);
+              if (x.error) throw x.error;
+              say('تم رفع المستند ✅ رح تراجعه الإدارة'); pages.docs();
+            } catch (e) { say('ما انرفعت، جرّب كمان مرة'); if (window.logErr) logErr('docs upload: ' + (e.message || e)); }
           };
         });
       },
@@ -216,7 +240,7 @@
         $('#cmAp').onclick = async function () {
           var r = await sb().rpc('apply_invite_code', { code: $('#cmC').value.trim() });
           var m = { ok: 'تم! أضيف الرصيد لمحفظتك', invalid_code: 'الرمز غير صحيح', own_code: 'هذا رمزك أنت', already_used: 'استخدمت رمز دعوة من قبل', not_captain: 'الرمز بيشتغل بعد ما توافق الإدارة على حسابك', limit: 'هالرمز استُخدم كتير اليوم، جرّب بكرا' };
-          say(r.error ? 'خطأ: ' + r.error.message : (m[r.data] || r.data)); load();
+          say(r.error ? (window.ylErr ? ylErr(r.error) : 'صار خطأ، جرّب كمان مرة') : (m[r.data] || r.data)); load();
         };
       },
       wallet: async function () {
