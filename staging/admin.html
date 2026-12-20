@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lwlnavdeagdosnmbjiyr.supabase.co https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data: https://tiles.openfreemap.org; connect-src 'self' https://lwlnavdeagdosnmbjiyr.supabase.co wss://lwlnavdeagdosnmbjiyr.supabase.co https://tiles.openfreemap.org https://router.project-osrm.org https://nominatim.openstreetmap.org; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"><script src="noframe.js?v=2"></script><script src="errlog.js?v=4" data-app="admin"></script><script src="dialog.js?v=2"></script><script src="captcha.js?v=2"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#121614"><meta name="application-name" content="Yalla Admin"><link rel="manifest" href="admin-manifest.json?v=4"><link rel="icon" href="admin-192.png?v=4"><link rel="apple-touch-icon" href="admin-192.png?v=4"><meta name="apple-mobile-web-app-title" content="Yalla Admin">
+<title>تجربة · لوحة الإدارة - يلا توصيله</title>
+
+<style>
+:root{--bg:#121614;--card:#1B201D;--card2:#222824;--line:#2A312D;--ink:#F2F5F3;--muted:#9AA49E;--brand:#12A150;--gold:#3DDC84;--ok:#1E8E5A}
+*{box-sizing:border-box}
+body{font:15px/1.7 Cairo,system-ui,Tahoma,sans-serif;background:var(--bg);color:var(--ink);margin:0}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--card);position:sticky;top:0;z-index:5}
+header b{font-size:18px;flex:1}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:var(--bg);position:sticky;top:56px;z-index:5;scrollbar-width:none}
+nav button{flex:none;width:auto;margin:0;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Cairo,sans-serif}
+nav button.on{background:var(--brand);border-color:var(--brand)}
+main{padding:6px 14px 40px;max-width:900px;margin:0 auto}
+input,select,button{width:100%;padding:11px 12px;margin:5px 0;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:600 15px Cairo,sans-serif}
+button{cursor:pointer;font-weight:800}
+button.p{background:var(--brand);border:0}
+button.sm{width:auto;padding:6px 12px;font-size:13px;margin:4px 0 0 6px}
+a.sm{display:inline-block;padding:6px 12px;font:800 13px Cairo,sans-serif;margin:4px 0 0 6px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);text-decoration:none}
+.ok{background:var(--ok)!important;border:0}.no{background:#8b2020!important;border:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:10px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center;color:var(--muted);font-size:13px}
+.tile b{display:block;color:var(--gold);font-size:24px}
+.mut{color:var(--muted);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{display:inline-block;padding:1px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--card2)}
+.t-pending{background:#5a4a12;color:#ffd666}.t-coming,.t-arrived{background:#123f5a;color:#8fd0ff}.t-started{background:#1d4d33;color:#8ff0b5}
+.t-finished{background:#244224;color:#a6e3a6}.t-cancelled{background:#4d1f1f;color:#ff9c9c}
+h3{margin:14px 0 4px;font-size:16px}
+a{color:var(--gold)}
+label.f{display:block;color:var(--muted);font-size:13px;margin-top:6px}
+.bar{height:8px;border-radius:9px;background:var(--brand);margin-top:4px}
+#msg{min-height:22px;color:var(--gold)}
+</style>
+</head>
+<body><meta name="robots" content="noindex,nofollow"><div id="ylStg" style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:2147483646;background:#E8A317;color:#151816;font:700 11px/1 sans-serif;padding:3px 10px 4px;border-radius:0 0 8px 8px;pointer-events:none;opacity:.92">نسخة تجربة · الطلبات حقيقية · f44ab12</div>
+<div id="app"></div>
+<script src="vendor/supabase.js"></script><script src="routemap.js?v=3"></script>
+<script src="admin.js?v=8"></script>
+
+</body>
+</html>
