@@ -94,7 +94,52 @@ async function start() {
   sb.rpc('admin_role').then(function (r) { if (r.data === 'support') nav.querySelectorAll('button').forEach(function (b) { if (b.textContent === 'الأسعار والإعدادات') b.style.display = 'none'; }); });
   show();
   clearInterval(auto);
-  auto = setInterval(function () { if (tab === 'home' && !document.hidden) show(true); }, 15000);
+  auto = setInterval(function () { if (tab === 'home' && !document.hidden) show(true); sosCheck(); }, 15000);
+  sosCheck();
+  try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+}
+
+// تنبيه طوارئ فوري: شريط أحمر فوق + صوت + اهتزاز + إشعار (كل 15 ثانية منفحص)
+var sosBar = null, sosLast = null, baseTitle = document.title;
+async function sosCheck() {
+  var r = await sb.rpc('admin_sos_new'); if (r.error || !r.data) return;
+  var n = +r.data.n || 0;
+  if (!n) { if (sosBar) { sosBar.remove(); sosBar = null; } document.title = baseTitle; sosLast = null; return; }
+  if (!sosBar || !sosBar.isConnected) {
+    sosBar = document.createElement('button');
+    sosBar.style.cssText = 'position:sticky;top:0;z-index:1000;display:block;width:100%;padding:14px;border:0;background:#d92d20;color:#fff;font:900 17px Cairo,sans-serif;cursor:pointer';
+    sosBar.onclick = function () { tab = 'sos'; document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('on', b.textContent === 'الطوارئ'); }); show(); };
+    app.insertBefore(sosBar, app.firstChild);
+  }
+  sosBar.textContent = '🚨 في ' + n + ' بلاغ طوارئ جديد! اكبس هون';
+  document.title = '🚨 (' + n + ') طوارئ';
+  if (r.data.last && r.data.last !== sosLast) {
+    sosLast = r.data.last;
+    try {
+      var A = window.AudioContext || window.webkitAudioContext, ac = new A();
+      for (var i = 0; i < 6; i++) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = i % 2 ? 660 : 990; o.connect(g); g.connect(ac.destination); g.gain.value = 0.25; o.start(ac.currentTime + i * 0.3); o.stop(ac.currentTime + i * 0.3 + 0.25); }
+    } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {}
+    try { if (window.Notification && Notification.permission === 'granted') new Notification('🚨 بلاغ طوارئ', { body: 'في ' + n + ' بلاغ جديد. افتح لوحة الإدارة', requireInteraction: true, tag: 'yl-sos' }); } catch (e) {}
+  }
+}
+
+// مسح ملفات الحساب (صور وأوراق) قبل مسح بياناته. بس لصاحب التطبيق
+async function purgeFiles(reqId) {
+  var u = await sb.rpc('admin_deletion_user', { p_request: reqId });
+  if (u.error) throw u.error;
+  var uid = u.data;
+  for (var b of ['captain-docs', 'documents', 'avatars']) {
+    for (var k = 0; k < 20; k++) {
+      var l = await sb.storage.from(b).list(uid, { limit: 100 });
+      if (l.error) throw l.error;
+      var names = (l.data || []).filter(function (f) { return f.id; }).map(function (f) { return uid + '/' + f.name; });
+      if (!names.length) break;
+      var d = await sb.storage.from(b).remove(names);
+      if (d.error) throw d.error;
+      if (!d.data || !d.data.length) throw new Error('ما في صلاحية لمسح الملفات');
+    }
+  }
 }
 
 var cache = null;
@@ -249,7 +294,8 @@ var PAGES = {
       h('b', x.app === 'captain' ? 'كابتن' : 'زبون', null, top); h('span', x.done ? 'تم' : 'بانتظار', 'tag ' + (x.done ? 't-finished' : 't-pending'), top);
       h('div', when(x.at) + ' · user: ' + x.user_id + (x.reason ? ' · السبب: ' + x.reason : ''), 'mut', c);
       if (!x.done) h('button', 'امسح بياناته', 'sm ok', c).onclick = async function () {
-        if (!confirm('أكيد؟ معلومات هالحساب بتنمسح وما بترجع.')) return;
+        if (!confirm('أكيد؟ معلومات هالحساب وصوره وأوراقه بتنمسح وما بترجع.')) return;
+        try { await purgeFiles(x.id); } catch (e) { return alert(/owner_only/.test(e.message || '') ? 'هاي بس لصاحب التطبيق' : 'ما انمسحت الملفات، ما كمّلنا: ' + (e.message || e)); }
         var u = await sb.rpc('admin_purge_account', { p_request: x.id });
         if (u.error) return alert(/owner_only/.test(u.error.message) ? 'هاي بس لصاحب التطبيق' : 'ما زبط: ' + u.error.message); show();
       };
@@ -331,17 +377,20 @@ var PAGES = {
     var r = await sb.rpc('admin_sos');
     if (r.error) throw r.error;
     var list = r.data || [];
+    sb.rpc('admin_sos_seen').then(function () { if (sosBar) { sosBar.remove(); sosBar = null; } document.title = baseTitle; });
     body.innerHTML = '';
     h('h3', 'بلاغات الطوارئ (' + list.length + ')');
-    h('p', 'الزبون كبس زر الطوارئ وقت الرحلة. تواصل معه بسرعة.', 'mut');
+    h('p', 'زبون أو كابتن كبس زر الطوارئ وقت الرحلة. تواصل معه بسرعة.', 'mut');
     if (!list.length) h('p', 'ما في بلاغات 👍', 'mut');
     list.forEach(function (x) {
       var c = h('div', null, 'card');
+      if (!x.seen_at) c.style.border = '2px solid #d92d20';
       var top = h('div', null, 'row', c);
-      h('b', x.customer || 'زبون', null, top); h('span', when(x.at), 'mut', top);
+      h('b', x.who === 'captain' ? '🚨 الكابتن ' + (x.driver || '') + ' كبس طوارئ' : '🚨 الزبون ' + (x.customer || '') + ' كبس طوارئ', null, top); h('span', when(x.at), 'mut', top);
       var l = h('div', null, null, c);
-      if (x.customer_phone) { var a = h('a', '📞 الزبون ' + x.customer_phone, null, l); a.href = 'tel:' + x.customer_phone; a.style.color = 'var(--gold)'; }
-      if (x.driver) h('div', 'الكابتن: ' + x.driver + (x.driver_phone ? ' (' + x.driver_phone + ')' : '') + (x.trip_status ? ' · الرحلة: ' + x.trip_status : ''), 'mut', c);
+      if (x.customer_phone) { var a = h('a', '📞 الزبون ' + x.customer_phone, null, l); a.href = 'tel:' + x.customer_phone; a.style.cssText = 'color:var(--gold);display:block'; }
+      if (x.driver_phone) { var a2 = h('a', '📞 الكابتن ' + (x.driver || '') + ' ' + x.driver_phone, null, l); a2.href = 'tel:' + x.driver_phone; a2.style.cssText = 'color:var(--gold);display:block'; }
+      if (x.trip_status) h('div', 'الرحلة: ' + (typeof ST !== 'undefined' && ST[x.trip_status] || x.trip_status), 'mut', c);
       if (x.lat != null) { var m = h('a', '📍 المكان على الخريطة', null, c); m.href = 'https://www.openstreetmap.org/?mlat=' + x.lat + '&mlon=' + x.lng + '#map=17/' + x.lat + '/' + x.lng; m.target = '_blank'; m.rel = 'noopener'; m.style.color = 'var(--gold)'; }
     });
   },
