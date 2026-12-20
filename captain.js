@@ -36,8 +36,17 @@
       + '<button class="p" id="go">دخول</button><button id="new">تسجيل كابتن جديد</button><button id="fg" style="border:none">نسيت كلمة السر؟</button><button id="lng" data-nolang="1" style="border:none;font-size:13px;opacity:.8">' + ((window.ylLang || 'ar') === 'en' ? 'عربي' : 'English') + '</button>');
     $('lng').onclick = function () { if (window.setLang) setLang((window.ylLang || 'ar') === 'en' ? 'ar' : 'en'); };
     $('go').onclick = async function () {
-      var r = await sb.auth.signInWithPassword({ email: $('e').value.trim(), password: $('p').value });
-      if (r.error) msg(r.error.message.indexOf('not confirmed') > -1 ? 'اضغط رابط التأكيد اللي وصلك على الإيميل أول' : 'الإيميل أو كلمة السر غلط');
+      // الزر بيتعطّل وقت الدخول، وغلط النت ما بيطلع "كلمة السر غلط"
+      var go = $('go'), t0 = go.textContent; go.disabled = true; go.textContent = 'جاري الدخول…';
+      var r;
+      try { r = await sb.auth.signInWithPassword({ email: $('e').value.trim(), password: $('p').value }); }
+      catch (e) { r = { error: { message: 'network ' + (e && e.message || '') } }; }
+      go.disabled = false; go.textContent = t0;
+      if (r.error) {
+        var em = String(r.error.message || '');
+        msg(/not confirmed/i.test(em) ? 'اضغط رابط التأكيد اللي وصلك على الإيميل أول'
+          : /invalid login|invalid credentials|invalid_grant/i.test(em) ? 'الإيميل أو كلمة السر غلط' : ar(em));
+      }
     };
     $('new').onclick = signup;
     $('fg').onclick = forgot;
@@ -148,6 +157,7 @@
       }).catch(function () { ok(f); });
     });
   }
+  window.capShrink = shrink; // صفحة المستندات بالقائمة بتستعمله كمان
   async function uploadDoc(uid, key, id) {
     var f = await shrink($(id).files[0]);
     var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
@@ -186,7 +196,7 @@
         home();
       } catch (e) {
         $('send').disabled = false;
-        $('msg').textContent = 'صار خطأ: ' + (e.message || e);
+        $('msg').textContent = window.ylErr ? ylErr(e, 'ما انرفعت الصور، جرّب كمان مرة') : 'صار خطأ، جرّب كمان مرة';
       }
     };
   }
@@ -223,7 +233,7 @@
   }
 
   // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
-  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=32'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=36'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
   function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
   async function offlineStart() {
     var sess = (await sb.auth.getSession()).data.session;
@@ -252,6 +262,13 @@
     }
     var d = (await sb.from('drivers').select('*').eq('auth_id', u.id).single()).data;
     if (!d && await offlineStart()) return;
+    if (!d) { // ما وصلت معلومات الحساب (نت ضعيف): بدل ما يعلق التطبيق
+      msgScreen('ما في نت 📶', 'ما قدرنا نجيب معلومات حسابك. تأكد من النت وجرّب كمان مرة.', '#fff');
+      var rb = document.createElement('button'); rb.className = 'p'; rb.textContent = 'جرّب كمان مرة';
+      rb.onclick = function () { home(); };
+      $('lo').parentNode.insertBefore(rb, $('lo'));
+      return;
+    }
     try { localStorage.setItem('cap_driver', JSON.stringify(d && d.approval === 'approved' ? d : null)); } catch (e) {}
     if (d.approval === 'approved') {
       startRide(d);
@@ -266,10 +283,15 @@
     }
   }
 
+  // منعيد بناء الشاشة بس لما يتغيّر المستخدم (دخول/خروج). تجديد الجلسة (كل ساعة، أو لما يرجع من الكاميرا/المعرض)
+  // كان يعيد بناء نموذج الأوراق ويضيّع الصور اللي اختارها
+  var homeUid = null;
   sb.auth.onAuthStateChange(function (ev, session) {
     if (ev === 'PASSWORD_RECOVERY') { recovering = true; newpass(); return; }
     if (recovering) return;
-    if (session) setTimeout(home, 0); else login();
+    if (ev === 'TOKEN_REFRESHED' || ev === 'USER_UPDATED') return;
+    if (session) { if (session.user && session.user.id === homeUid) return; homeUid = session.user && session.user.id; setTimeout(home, 0); }
+    else { homeUid = null; login(); }
   });
   sb.auth.getSession().then(function (r) {
     if (!r.data.session && !recovering) login();
