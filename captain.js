@@ -61,7 +61,7 @@
       msg('جاري الإنشاء...', true);
       var r = await sb.auth.signUp({
         email: em, password: a,
-        options: { data: { role: 'driver', first_name: d.first_name, last_name: d.last_name, phone: d.phone, car_type: d.car_type, plate: d.plate }, emailRedirectTo: location.origin + location.pathname }
+        options: { data: { role: 'driver', first_name: d.first_name, last_name: d.last_name, phone: d.phone, car_type: d.car_type, plate: d.plate }, emailRedirectTo: location.origin + location.pathname.replace(/\/$/, '/index.html') }
       });
       if (r.error) return msg(r.error.message);
       if (r.data.user && r.data.user.identities && r.data.user.identities.length === 0) return msg('هذا الإيميل مسجّل من قبل، جرّب تسجل دخول');
@@ -99,7 +99,7 @@
       var em = $('e').value.trim();
       if (!em) return msg('اكتب الإيميل');
       msg('جاري الإرسال...', true);
-      var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
+      var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname.replace(/\/$/, '/index.html') });
       if (r.error) return msg(r.error.message);
       view('تأكد من إيميلك 📧',
         '<p style="text-align:center;line-height:1.8">إذا الإيميل مسجّل بعتنا رابط على<br><b>' + em + '</b></p><button id="back">رجوع</button>');
