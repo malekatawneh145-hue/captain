@@ -338,9 +338,12 @@ window.rideHome = async function (sb, driver) {
       if (started) nav.style.cssText = 'display:flex;justify-content:center;margin-top:10px';
       nav.href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
       nav.target = '_blank';
-      nav.addEventListener('click', function () {
+      nav.addEventListener('click', function (ev) {
         try { if (sessionStorage.getItem('cap_navtip')) return; sessionStorage.setItem('cap_navtip', '1'); } catch (e) {}
-        alert('لما تكون بالخرائط، تطبيقنا ما بيقدر يبعت موقعك. ارجع عالتطبيق كل شوي، وخصوصاً لما توصل.');
+        // أول مرة: منبيّن التنبيه قبل ما تنفتح الخرائط (وبعد "تمام" منفتحها)
+        if (!window.ylMsg) return;
+        ev.preventDefault(); var href = nav.href;
+        ylMsg('لما تكون بالخرائط، تطبيقنا ما بيقدر يبعت موقعك. ارجع عالتطبيق كل شوي، وخصوصاً لما توصل.').then(function () { window.open(href, '_blank'); });
       });
       drawRoute([Number(lat), Number(lng)]);
     }
