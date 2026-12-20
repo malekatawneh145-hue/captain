@@ -65,7 +65,18 @@ async function mfaSetup() {
     if (e.error) return alert(e.error.message);
     body.innerHTML = ''; h('h3', 'امسح الرمز بتطبيق المصادقة');
     var img = h('img'); img.src = e.data.totp.qr_code; img.alt = 'رمز QR'; img.style.cssText = 'width:220px;height:220px;background:#fff;padding:8px;border-radius:12px;display:block;margin:10px auto';
-    h('p', 'أو اكتب المفتاح بإيدك: ' + e.data.totp.secret, 'mut').style.direction = 'ltr';
+    // المفتاح مكتوب بخط واضح مع زر نسخ (إذا لوحة الإدارة على نفس الموبايل ما فيك تصوّر الـ QR)
+    h('p', 'إذا لوحة الإدارة على نفس الموبايل: انسخ المفتاح، وبـ Google Authenticator اختار "إدخال مفتاح الإعداد" والصقه.').style.cssText = 'font-weight:800;margin-top:14px';
+    var sec = String(e.data.totp.secret || '');
+    var kb = h('div', sec.replace(/(.{4})/g, '$1 ').trim());
+    kb.style.cssText = 'direction:ltr;text-align:center;font:800 20px/1.6 monospace;letter-spacing:1px;background:#fff;color:#111;padding:12px;border-radius:12px;word-break:break-all;user-select:all;margin:8px 0';
+    var cp = h('button', '📋 نسخ المفتاح', 'p');
+    cp.onclick = function () {
+      var done = function () { cp.textContent = 'انتسخ ✅'; setTimeout(function () { cp.textContent = '📋 نسخ المفتاح'; }, 2500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sec).then(done, function () { prompt('انسخ المفتاح:', sec); });
+      else prompt('انسخ المفتاح:', sec);
+    };
+    h('p', 'بعدين اكتب الرمز (6 أرقام) اللي بيطلع بالتطبيق هون تحت:', 'mut');
     var c = h('input'); c.inputMode = 'numeric'; c.maxLength = 6; c.placeholder = 'الرمز من التطبيق';
     var m = h('p', '', 'mut');
     h('button', 'تأكيد وتفعيل', 'p').onclick = async function () {
