@@ -97,6 +97,8 @@ window.rideHome = async function (sb, driver) {
   window.addEventListener('online', function () { flush().then(function () { shown = null; refresh(); }); });
   // متصل / غير متصل: غير المتصل ما بيستلم طلبات وما بيطلع للزبائن
   var online = localStorage.getItem('cap_online') !== '0';
+  // التحديث الصامت (netbar.js) بيستنى الكابتن يصير غير متصل قبل ما يعيد التحميل
+  Object.defineProperty(window, 'capOnline', { get: function () { return online; } });
   // الزر بيبيّن الحالة الحقيقية: متصل بس إذا السيرفر سجّلها (srvOn)
   var srvOn = null;
   function goOnline() {
