@@ -39,7 +39,7 @@
       // الزر بيتعطّل وقت الدخول، وغلط النت ما بيطلع "كلمة السر غلط"
       var go = $('go'), t0 = go.textContent; go.disabled = true; go.textContent = 'جاري الدخول…';
       var r;
-      try { r = await sb.auth.signInWithPassword({ email: $('e').value.trim(), password: $('p').value }); }
+      try { r = await sb.auth.signInWithPassword({ email: $('e').value.trim(), password: $('p').value, options: { captchaToken: (window.ylCaptcha ? await ylCaptcha() : undefined) } }); }
       catch (e) { r = { error: { message: 'network ' + (e && e.message || '') } }; }
       go.disabled = false; go.textContent = t0;
       if (r.error) {
@@ -70,10 +70,11 @@
       msg('جاري الإنشاء...', true);
       var r = await sb.auth.signUp({
         email: em, password: a,
-        options: { data: { role: 'driver', first_name: d.first_name, last_name: d.last_name, phone: d.phone, car_type: d.car_type, plate: d.plate }, emailRedirectTo: location.origin + location.pathname.replace(/\/$/, '/index.html') }
+        options: { captchaToken: (window.ylCaptcha ? await ylCaptcha() : undefined), data: { role: 'driver', first_name: d.first_name, last_name: d.last_name, phone: d.phone, car_type: d.car_type, plate: d.plate }, emailRedirectTo: location.origin + location.pathname.replace(/\/$/, '/index.html') }
       });
+      if (r.error && /already registered|already been registered|already exists/i.test(r.error.message)) return sent(em);
       if (r.error) return msg(r.error.message);
-      if (r.data.user && r.data.user.identities && r.data.user.identities.length === 0) return msg('هذا الإيميل مسجّل من قبل، جرّب تسجل دخول');
+      // ما منكشف إذا الإيميل مسجّل قبل (نفس الشاشة دايماً)
       if (r.data.session) return;
       sent(em);
     };
@@ -108,7 +109,7 @@
       var em = $('e').value.trim();
       if (!em) return msg('اكتب الإيميل');
       msg('جاري الإرسال...', true);
-      var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname.replace(/\/$/, '/index.html') });
+      var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname.replace(/\/$/, '/index.html'), captchaToken: (window.ylCaptcha ? await ylCaptcha() : undefined) });
       if (r.error) return msg(r.error.message);
       view('تأكد من إيميلك 📧',
         '<p style="text-align:center;line-height:1.8">إذا الإيميل مسجّل بعتنا رابط على<br><b>' + em + '</b></p><button id="back">رجوع</button>');
@@ -127,6 +128,13 @@
       if (a.length < 8) return msg('كلمة السر لازم 8 أحرف على الأقل');
       if (a !== b) return msg('كلمتا السر غير متطابقتين');
       var r = await sb.auth.updateUser({ password: a });
+      // إذا السيرفر طلب تأكيد الهوية (تغيير كلمة السر الآمن): منبعت رمز على الإيميل ومنطلبه
+      if (r.error && /reauthenticat|nonce/i.test(r.error.message || '')) {
+        await sb.auth.reauthenticate();
+        var code = window.ylPrompt ? await ylPrompt('بعتنالك رمز على إيميلك لتأكيد تغيير كلمة السر. اكتبه هون:') : null;
+        if (!code) return msg('ما تغيّرت كلمة السر');
+        r = await sb.auth.updateUser({ password: a, nonce: String(code).trim() });
+      }
       if (r.error) return msg(r.error.message);
       recovering = false;
       home();
@@ -203,7 +211,7 @@
 
   function sent(em) {
     view('أدخل رمز التأكيد',
-      '<p style="text-align:center">بعتنا رمز على<br><b id="otpem"></b></p>' +
+      '<p style="text-align:center">بعتنا رمز على<br><b id="otpem"></b><br><small style="opacity:.8">وإذا عندك حساب بهالإيميل من قبل ما رح يوصلك رمز: ارجع وادخل أو استعمل "نسيت كلمة السر"</small></p>' +
       '<input id="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="الصق الرمز هون">' +
       '<button id="okc">تأكيد</button>' +
       '<p id="otpmsg" style="text-align:center"></p>' +
@@ -233,7 +241,7 @@
   }
 
   // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
-  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=36'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=37'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
   function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
   async function offlineStart() {
     var sess = (await sb.auth.getSession()).data.session;
