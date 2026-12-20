@@ -183,6 +183,13 @@ window.rideHome = async function (sb, driver) {
     sb.rpc('update_my_location', { p_lat: me[0], p_lng: me[1] }).then(function () {});
   }
 
+  // المسافة بين الكابتن والزبون: "350 متر" أو "1.2 كم"، ووقت تقريبي (25 كم/س جوا المدينة)
+  function distTxt(km) {
+    km = Math.max(0, +km || 0);
+    var d = km < 1 ? Math.max(10, Math.round(km * 100) * 10) + ' متر' : km.toFixed(1) + ' كم';
+    var m = Math.max(1, Math.round(km / 25 * 60));
+    return d + (km < 0.15 ? '' : ' · تقريباً ' + m + (m === 1 ? ' دقيقة' : m <= 10 ? ' دقايق' : ' دقيقة'));
+  }
   function add(parent, tag, text, cls) {
     var e = document.createElement(tag);
     if (text) e.textContent = text;
@@ -459,7 +466,10 @@ window.rideHome = async function (sb, driver) {
       var c = add(p, 'div', '', 'rcard');
       var hd = add(c, 'div', '', 'rrow');
       add(hd, 'span', o.price == null ? 'بالعداد 🚕' : o.price + ' ل.س', 'rprice');
-      if (o.km != null) add(hd, 'span', '📍 ' + Number(o.km).toFixed(1) + ' كم عنك', 'rmut');
+      if (o.km != null) {
+        var dk = add(c, 'div', '🚗 الزبون بعيد عنك ' + distTxt(o.km), 'rdist');
+        dk.style.cssText = 'font-weight:800;font-size:16px;color:var(--brand);margin:6px 0 2px';
+      }
       var pa = add(c, 'div', '', 'rpt a'); add(pa, 'i'); add(pa, 'span', 'من: ' + (o.pickup_name || '-'));
       var pb = add(c, 'div', '', 'rpt b'); add(pb, 'i'); add(pb, 'span', 'إلى: ' + (o.dest_name || '-'));
       addExtras(c, o);
