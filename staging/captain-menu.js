@@ -215,7 +215,7 @@
         };
         $('#cmAp').onclick = async function () {
           var r = await sb().rpc('apply_invite_code', { code: $('#cmC').value.trim() });
-          var m = { ok: 'تم! أضيف الرصيد لمحفظتك', invalid_code: 'الرمز غير صحيح', own_code: 'هذا رمزك أنت', already_used: 'استخدمت رمز دعوة من قبل' };
+          var m = { ok: 'تم! أضيف الرصيد لمحفظتك', invalid_code: 'الرمز غير صحيح', own_code: 'هذا رمزك أنت', already_used: 'استخدمت رمز دعوة من قبل', not_captain: 'الرمز بيشتغل بعد ما توافق الإدارة على حسابك', limit: 'هالرمز استُخدم كتير اليوم، جرّب بكرا' };
           say(r.error ? 'خطأ: ' + r.error.message : (m[r.data] || r.data)); load();
         };
       },
@@ -321,6 +321,8 @@
         if ($('#cmHomeSet')) $('#cmHomeSet').onclick = function () { goHome(false); };
         if ($('#cmHomeOff')) $('#cmHomeOff').onclick = async function () { await sb().rpc('set_going_home', { p_on: false }); say('رجعت تستلم كل الطلبات'); pages.settings(); };
         $('#cmCar').onclick = async function () {
+          if (cap.is_approved && (($('#cmCt').value.trim() !== (c.type || '')) || ($('#cmCp').value.trim() !== (c.plate || ''))) &&
+              !confirm('إذا غيّرت نوع السيارة أو النمرة، حسابك بيرجع للمراجعة وما بتوصلك طلبات لحتى توافق الإدارة. متأكد؟')) return;
           var x = await sb().rpc('update_my_car', { p_type: $('#cmCt').value, p_color: $('#cmCc').value, p_plate: $('#cmCp').value });
           say(x.error ? (/missing/.test(x.error.message) ? 'اكتب نوع السيارة ورقم اللوحة' : 'ما انحفظ، جرّب كمان مرة') : 'انحفظت معلومات السيارة ✅');
         };
