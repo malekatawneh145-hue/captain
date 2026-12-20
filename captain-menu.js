@@ -260,12 +260,15 @@
           this.disabled = true;
           var x = await sb().rpc('redeem_captain_code', { p_code: c });
           this.disabled = false;
+          // السيرفر بيرجّع {ok, amount | reason} (والنسخة القديمة كانت ترجّع رقم أو خطأ)
+          var d = x.data, amt = d && typeof d === 'object' ? (d.ok ? d.amount : null) : d;
+          if (!x.error && d && typeof d === 'object' && !d.ok) x.error = { message: d.reason || 'promo_invalid' };
           if (x.error) {
             var e = x.error.message || '';
             return say(/promo_already_used/.test(e) ? 'استعملت هالكود قبل' : /promo_used_up/.test(e) ? 'هالكود خلص، ما عاد يشتغل' : /promo_too_many/.test(e) ? 'جرّبت أكواد كتير، استنى ساعة وجرّب' :
               /not_captain/.test(e) ? 'الكود بيشتغل بعد ما توافق الإدارة على حسابك' : /promo_invalid/.test(e) ? 'الكود مش صحيح أو انتهى' : (window.ylErr ? ylErr(x.error) : 'صار خطأ، جرّب كمان مرة'));
           }
-          say('تم ✅ انضاف ' + money(x.data) + ' ل.س لمحفظتك'); pages.wallet();
+          say('تم ✅ انضاف ' + money(amt) + ' ل.س لمحفظتك'); pages.wallet();
         };
       },
       notifications: async function () {
