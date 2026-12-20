@@ -247,11 +247,26 @@
         openPanel('المحفظة', '<div class="mut">جاري التحميل...</div>');
         await load();
         var r = await sb().from('wallet_transactions').select('amount,type,note,created_at').eq('captain_id', uid).order('created_at', { ascending: false }).limit(30);
-        var tl = { topup: 'دفعة للمكتب', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة' };
+        var tl = { topup: 'دفعة للمكتب', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة', captain_promo: 'كود خصم 🎁' };
         pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + ' ل.س</div>' +
+          '<div class="card"><label style="margin-top:0">عندك كود من الإدارة؟</label><input type="text" id="cmPc" placeholder="اكتب الكود" dir="ltr" style="text-transform:uppercase">' +
+          '<button class="act gold" id="cmPcGo">فعّل الكود</button></div>' +
           ((r.data || []).map(function (t) {
             return '<div class="row"><span>' + (tl[t.type] || t.type) + '<div class="mut">' + new Date(t.created_at).toLocaleDateString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn')) + '</div></span><b style="color:' + (t.amount < 0 ? '#ff6b6b' : '#4cd47a') + '">' + money(t.amount) + '</b></div>';
           }).join('') || '<div class="mut">ما في عمليات بعد</div>');
+        // كود الكابتن: المبلغ بينضاف رصيد (التحقق كله بالسيرفر)
+        $('#cmPcGo').onclick = async function () {
+          var c = $('#cmPc').value.trim(); if (!c) return say('اكتب الكود أول');
+          this.disabled = true;
+          var x = await sb().rpc('redeem_captain_code', { p_code: c });
+          this.disabled = false;
+          if (x.error) {
+            var e = x.error.message || '';
+            return say(/promo_already_used/.test(e) ? 'استعملت هالكود قبل' : /promo_used_up/.test(e) ? 'هالكود خلص، ما عاد يشتغل' : /promo_too_many/.test(e) ? 'جرّبت أكواد كتير، استنى ساعة وجرّب' :
+              /not_captain/.test(e) ? 'الكود بيشتغل بعد ما توافق الإدارة على حسابك' : /promo_invalid/.test(e) ? 'الكود مش صحيح أو انتهى' : (window.ylErr ? ylErr(x.error) : 'صار خطأ، جرّب كمان مرة'));
+          }
+          say('تم ✅ انضاف ' + money(x.data) + ' ل.س لمحفظتك'); pages.wallet();
+        };
       },
       notifications: async function () {
         openPanel('الإشعارات', '<div class="mut">جاري التحميل...</div>');
