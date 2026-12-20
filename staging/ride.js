@@ -338,9 +338,12 @@ window.rideHome = async function (sb, driver) {
       if (started) nav.style.cssText = 'display:flex;justify-content:center;margin-top:10px';
       nav.href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
       nav.target = '_blank';
-      nav.addEventListener('click', function () {
+      nav.addEventListener('click', function (ev) {
         try { if (sessionStorage.getItem('cap_navtip')) return; sessionStorage.setItem('cap_navtip', '1'); } catch (e) {}
-        alert('لما تكون بالخرائط، تطبيقنا ما بيقدر يبعت موقعك. ارجع عالتطبيق كل شوي، وخصوصاً لما توصل.');
+        // أول مرة: منبيّن التنبيه قبل ما تنفتح الخرائط (وبعد "تمام" منفتحها)
+        if (!window.ylMsg) return;
+        ev.preventDefault(); var href = nav.href;
+        ylMsg('لما تكون بالخرائط، تطبيقنا ما بيقدر يبعت موقعك. ارجع عالتطبيق كل شوي، وخصوصاً لما توصل.').then(function () { window.open(href, '_blank'); });
       });
       drawRoute([Number(lat), Number(lng)]);
     }
@@ -401,8 +404,8 @@ window.rideHome = async function (sb, driver) {
     // طوارئ: اتصال بـ 112 + تنبيه فوري للإدارة مع موقع الكابتن
     var sos = add(p, 'button', '🚨 طوارئ');
     sos.style.cssText = 'width:100%;justify-content:center;margin-top:10px;background:transparent;border:1.5px solid #d92d20;color:#d92d20';
-    sos.onclick = function () {
-      if (!confirm('بدك تتصل بالطوارئ (112) وتبعت تنبيه للإدارة مع موقعك؟')) return;
+    sos.onclick = async function () {
+      if (!(await ylAsk('بدك تتصل بالطوارئ (112) وتبعت تنبيه للإدارة مع موقعك؟'))) return;
       sb.rpc('report_sos_captain', { p_lat: me ? me[0] : null, p_lng: me ? me[1] : null }).then(function () {}, function () {});
       location.href = 'tel:112';
     };

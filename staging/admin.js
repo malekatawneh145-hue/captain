@@ -73,8 +73,8 @@ async function mfaSetup() {
     var cp = h('button', '📋 نسخ المفتاح', 'p');
     cp.onclick = function () {
       var done = function () { cp.textContent = 'انتسخ ✅'; setTimeout(function () { cp.textContent = '📋 نسخ المفتاح'; }, 2500); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sec).then(done, function () { prompt('انسخ المفتاح:', sec); });
-      else prompt('انسخ المفتاح:', sec);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sec).then(done, function () { ylPrompt('انسخ المفتاح:', sec); });
+      else ylPrompt('انسخ المفتاح:', sec);
     };
     h('p', 'بعدين اكتب الرمز (6 أرقام) اللي بيطلع بالتطبيق هون تحت:', 'mut');
     var c = h('input'); c.inputMode = 'numeric'; c.maxLength = 6; c.placeholder = 'الرمز من التطبيق';
@@ -98,10 +98,16 @@ async function start() {
   out.onclick = async function () { await sb.auth.signOut(); login(); };
   var nav = h('nav', null, null, app);
   [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات'], ['map', 'الخريطة'], ['wallets', 'المحافظ'], ['sos', 'الطوارئ'], ['complaints', 'الشكاوي'], ['news', 'الإعلانات'], ['deletions', 'طلبات حذف'], ['audit', 'السجل'], ['mfa', 'الأمان'], ['errors', 'الأخطاء']].forEach(function (t) {
-    var b = h('button', t[1], t[0] === tab ? 'on' : '', nav);
-    b.onclick = function () { tab = t[0]; nav.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); show(); };
+    var b = h('button', t[1], t[0] === tab ? 'on' : '', nav); b.dataset.t = t[0];
+    b.onclick = function () {
+      if (tab === t[0]) return;
+      var prev = tab; tab = t[0]; markTab(); show();
+      // زر الرجوع بيرجّع للتبويب اللي قبل بدل ما يطلّع من اللوحة
+      if (window.Back) Back.push('tab', function () { tab = prev; markTab(); show(); });
+    };
   });
   body = h('main', null, null, app);
+  function markTab() { nav.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x.dataset.t === tab); }); }
   sb.rpc('admin_role').then(function (r) { if (r.data === 'support') nav.querySelectorAll('button').forEach(function (b) { if (b.textContent === 'الأسعار والإعدادات') b.style.display = 'none'; }); });
   show();
   clearInterval(auto);
@@ -130,7 +136,7 @@ async function mfaWarn() {
 // إعادة تعيين كلمة السر: الإيميل بيروح للشخص نفسه، والإدارة ما بتشوف ولا بتحط كلمة السر
 async function sendReset(email, isCaptain, btn) {
   if (!email) return alert('ما في إيميل لهالحساب');
-  if (!confirm('نبعت رابط تغيير كلمة السر على ' + email + '؟')) return;
+  if (!(await ylAsk('نبعت رابط تغيير كلمة السر على ' + email + '؟'))) return;
   btn.disabled = true;
   var to = isCaptain ? new URL('index.html', location.href).href : location.origin + '/yalatawseela/index.html';
   var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: to });
@@ -300,7 +306,7 @@ var PAGES = {
         })(c, box);
         var b = h('button', c.blocked ? 'فك الإيقاف' : 'إيقاف الحساب', 'sm ' + (c.blocked ? 'ok' : 'no'), box);
         b.onclick = async function () {
-          if (!confirm((c.blocked ? 'فك الإيقاف عن ' : 'إيقاف ') + (c.name || 'الزبون') + '؟')) return;
+          if (!(await ylAsk((c.blocked ? 'فك الإيقاف عن ' : 'إيقاف ') + (c.name || 'الزبون') + '؟'))) return;
           var u = await sb.rpc('admin_set_customer_blocked', { p_id: c.id, p_blocked: !c.blocked });
           if (u.error) return alert(u.error.message);
           load();
@@ -373,7 +379,7 @@ var PAGES = {
       h('b', x.app === 'captain' ? 'كابتن' : 'زبون', null, top); h('span', x.done ? 'تم' : 'بانتظار', 'tag ' + (x.done ? 't-finished' : 't-pending'), top);
       h('div', when(x.at) + ' · user: ' + x.user_id + (x.reason ? ' · السبب: ' + x.reason : ''), 'mut', c);
       if (!x.done) h('button', 'امسح بياناته', 'sm ok', c).onclick = async function () {
-        if (!confirm('أكيد؟ معلومات هالحساب وصوره وأوراقه بتنمسح وما بترجع.')) return;
+        if (!(await ylAsk('أكيد؟ معلومات هالحساب وصوره وأوراقه بتنمسح وما بترجع.'))) return;
         try { await purgeFiles(x.id); } catch (e) { return alert(/owner_only/.test(e.message || '') ? 'هاي بس لصاحب التطبيق' : 'ما انمسحت الملفات، ما كمّلنا: ' + (e.message || e)); }
         var u = await sb.rpc('admin_purge_account', { p_request: x.id });
         if (u.error) return alert(/owner_only/.test(u.error.message) ? 'هاي بس لصاحب التطبيق' : 'ما زبط: ' + u.error.message); show();
@@ -426,7 +432,7 @@ var PAGES = {
       var amt = h('input', null, null, row); amt.type = 'number'; amt.placeholder = 'المبلغ'; amt.style.flex = '1';
       h('button', 'سجّل دفعة', 'sm ok', row).onclick = async function () {
         var v = Math.round(+amt.value); if (!v) return alert('اكتب المبلغ');
-        if (!confirm('تسجيل ' + money(v) + ' لـ ' + (x.name || 'الكابتن') + '؟')) return;
+        if (!(await ylAsk('تسجيل ' + money(v) + ' لـ ' + (x.name || 'الكابتن') + '؟'))) return;
         var u = await sb.rpc('admin_wallet_add', { p_captain: x.captain_id, p_amount: v, p_note: null });
         if (u.error) return alert(u.error.message); show();
       };
@@ -538,7 +544,7 @@ var PAGES = {
     var msg = h('div', '', null); msg.id = 'msg';
     var save = h('button', 'حفظ', 'p');
     save.onclick = async function () {
-      if (!confirm('أكيد؟ الأسعار الجديدة بتنطبق على كل الطلبات الجاية')) return;
+      if (!(await ylAsk('أكيد؟ الأسعار الجديدة بتنطبق على كل الطلبات الجاية'))) return;
       save.disabled = true;
       var n = function (k) { return Number(F[k].value); };
       var r = await sb.rpc('admin_set_settings', {
@@ -598,7 +604,7 @@ function orderCard(o, live) {
     var row = h('div', null, 'row', c);
     [['إنهاء الرحلة', true], ['إلغاء الرحلة', false]].forEach(function (x) {
       h('button', x[0], 'sm', row).onclick = async function () {
-        if (!confirm(x[1] ? 'أكيد بدك تنهي هالرحلة؟ السعر بينحسب لحاله.' : 'أكيد بدك تلغي هالرحلة؟')) return;
+        if (!(await ylAsk(x[1] ? 'أكيد بدك تنهي هالرحلة؟ السعر بينحسب لحاله.' : 'أكيد بدك تلغي هالرحلة؟'))) return;
         var r = await sb.rpc('admin_close_order', { p_order: o.id, p_finish: x[1] });
         if (r.error) return alert(/trip_not_found/.test(r.error.message) ? 'الرحلة مسكّرة من قبل' : 'ما زبط: ' + r.error.message);
         show();
@@ -644,16 +650,16 @@ async function driverCard(d, st, pct, parent) {
   for (var doc of [['الهوية', d.id_url], ['الرخصة', d.license_url], ['السيارة', d.vehicle_url]]) {
     if (!doc[1]) { h('span', doc[0] + ': ما انرفعت  ', 'mut', links); continue; }
     // الورقة لازم تكون بمجلد الكابتن نفسه (ما يحط رابط لورقة كابتن تاني)
-    if (!d.auth_id || String(doc[1]).indexOf(d.auth_id + '/') !== 0) { var bad = h('span', doc[0] + ': ⚠️ رابط مش إلو  ', null, links); bad.style.color = '#ffb4b4'; continue; }
+    if (!d.auth_id || String(doc[1]).indexOf(d.auth_id + '/') !== 0 || String(doc[1]).indexOf('..') > -1) { var bad = h('span', doc[0] + ': ⚠️ رابط مش إلو  ', null, links); bad.style.color = '#ffb4b4'; continue; }
     var s = await sb.storage.from('captain-docs').createSignedUrl(doc[1], 3600);
     if (s.error) { h('span', doc[0] + ': خطأ  ', 'mut', links); continue; }
     var a = h('a', 'عرض ' + doc[0], null, links); a.href = s.data.signedUrl; a.target = '_blank'; a.style.marginLeft = '14px';
   }
   function action(label, value, cls) {
     h('button', label, 'sm ' + cls, box).onclick = async function () {
-      if (value !== 'rejected' && !confirm(label + '؟')) return;
+      if (value !== 'rejected' && !(await ylAsk(label + '؟'))) return;
       var patch = { approval: value };
-      if (value === 'rejected') { var why = prompt('شو سبب الرفض؟ (بيوصل للكابتن)', 'الأوراق مش واضحة'); if (why == null) return; patch.reject_reason = why.trim().slice(0, 200); }
+      if (value === 'rejected') { var why = await ylPrompt('شو سبب الرفض؟ (بيوصل للكابتن)', 'الأوراق مش واضحة'); if (why == null) return; patch.reject_reason = why.trim().slice(0, 200); }
       var u = await sb.from('drivers').update(patch).eq('id', d.id).select();
       if (u.error || !u.data.length) return alert(u.error ? u.error.message : 'ما تعدّل إشي، افحص الصلاحيات');
       show();
