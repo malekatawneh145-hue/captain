@@ -47,14 +47,16 @@ window.rideHome = async function (sb, driver) {
 
   // تحديث فوري: لما كابتن يقبل طلب أو زبون يطلب/يلغي، الكل بيحدّث قائمته بنفس اللحظة
   // (الرسالة بس بتقول "حدّث"، والقائمة نفسها دايماً بتيجي من السيرفر)
-  var live = sb.channel('yl-live'), lastLive = 0, liveT = null;
-  live.on('broadcast', { event: 'orders' }, function () {
-    // حد أقصى تحديث كل ثانيتين (حتى لو حدا عم يبعت إشارات كتير)
-    var now = Date.now(), go = function () { lastLive = Date.now(); liveT = null; shown = null; refresh(); };
-    if (liveT) return; if (now - lastLive < 2000) { liveT = setTimeout(go, 2000 - (now - lastLive)); return; } go();
-  }).subscribe();
-  function ping(ev) { try { live.send({ type: 'broadcast', event: ev, payload: {} }); } catch (e) {} }
-  window.ylPing = ping;
+  // قناة الكابتن: 'drivers' للطلبات الجديدة، و'u:' + حسابه لرحلته
+  var lastLive = 0, liveT = null;
+  function hit() { var now = Date.now(), go = function () { lastLive = Date.now(); liveT = null; shown = null; refresh(); };
+    if (liveT) return; if (now - lastLive < 2000) { liveT = setTimeout(go, 2000 - (now - lastLive)); return; } go(); }
+  (async function () {
+    var u = (await sb.auth.getUser()).data.user; if (!u) return;
+    sb.channel('drivers', { config: { private: true } }).on('broadcast', { event: 'orders' }, hit).subscribe();
+    sb.channel('u:' + u.id, { config: { private: true } }).on('broadcast', { event: 'ride' }, hit).subscribe();
+  })();
+  window.ylPing = function () {}; function ping() {} // السيرفر بيبعت الإشارة، التطبيق ما بيبعت
 
   var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, curTrip = null;
 
