@@ -47,10 +47,11 @@ window.rideHome = async function (sb, driver) {
 
   // تحديث فوري: لما كابتن يقبل طلب أو زبون يطلب/يلغي، الكل بيحدّث قائمته بنفس اللحظة
   // (الرسالة بس بتقول "حدّث"، والقائمة نفسها دايماً بتيجي من السيرفر)
-  var live = sb.channel('yl-live'), lastLive = 0;
+  var live = sb.channel('yl-live'), lastLive = 0, liveT = null;
   live.on('broadcast', { event: 'orders' }, function () {
-    var now = Date.now(); if (now - lastLive < 800) return; lastLive = now;
-    shown = null; refresh();
+    // حد أقصى تحديث كل ثانيتين (حتى لو حدا عم يبعت إشارات كتير)
+    var now = Date.now(), go = function () { lastLive = Date.now(); liveT = null; shown = null; refresh(); };
+    if (liveT) return; if (now - lastLive < 2000) { liveT = setTimeout(go, 2000 - (now - lastLive)); return; } go();
   }).subscribe();
   function ping(ev) { try { live.send({ type: 'broadcast', event: ev, payload: {} }); } catch (e) {} }
   window.ylPing = ping;
@@ -165,6 +166,7 @@ window.rideHome = async function (sb, driver) {
   };
   load('script', { src: 'map.js?v=4' }).then(function () { niceMap(map, load); });
 
+  window.capGpsChanged = function () { shown = null; refresh(); };
   onCaptainPos(function (p) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
@@ -226,7 +228,7 @@ window.rideHome = async function (sb, driver) {
     if (+o.passengers > 1) bits.push(o.passengers + ' ركاب');
     if (+o.bags > 0) bits.push(o.bags + (o.bags > 1 ? ' شنط' : ' شنطة'));
     var c = o.cust || {};
-    bits.push(+c.trips ? 'الزبون: ' + c.trips + ' رحلة' + (c.rating != null ? ' · ⭐ ' + c.rating : '') : 'زبون جديد');
+    bits.push(+c.trips ? 'الزبون: ' + c.trips + ' رحلة' + (c.rating != null ? ' · ⭐\u00A0' + c.rating : '') : 'زبون جديد');
     return bits.join(' · ');
   }
   function addExtras(parent, o) {
@@ -269,10 +271,12 @@ window.rideHome = async function (sb, driver) {
     }
     var started = t.status === 'started';
     waitTrip(started ? t.trip_id : null, t.price == null, t.meter_km);
-    add(p, 'div', (started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')) +
-      ' | الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س') +
-      (t.promo_code ? ' | 🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' ل.س والباقي على التطبيق' : ' (بينحسب آخر الرحلة)') : ''), 'rcard');
-    if (!started) addExtras(p.lastChild, t); // وقت الرحلة منخفف الشاشة مشان يبيّن العداد وزر الإنهاء
+    // كل معلومة بسطر لحالها (بدل سطر واحد مفصول بـ |)
+    var info = add(p, 'div', '', 'rcard');
+    add(info, 'div', started ? '🏁 الوجهة: ' + (t.dest_name || '-') : '📍 مكان الزبون: ' + (t.pickup_name || '-')).style.fontWeight = '800';
+    if (!started) add(info, 'div', '💰 الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س')); // وقت الرحلة الأجرة بلوحة العداد تحت (ومشان زر الإنهاء يضل بالشاشة)
+    if (t.promo_code) add(info, 'div', '🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' ل.س والباقي على التطبيق' : ' (بينحسب آخر الرحلة)'), 'rmut');
+    if (!started) addExtras(info, t); // وقت الرحلة منخفف الشاشة مشان يبيّن العداد وزر الإنهاء
     if (window.ylChat && t.trip_id) {
       ylChat.watch(t.trip_id);
       var cb = ylChat.button('💬 رسالة'); cb.className += ' b'; links.insertBefore(cb, links.firstChild);
@@ -323,6 +327,7 @@ window.rideHome = async function (sb, driver) {
     btn.onclick = async function () {
       btn.disabled = true;
       var act = { trip: t.trip_id, status: step[1], km: meterKm(t.trip_id), at: new Date().toISOString() };
+      if (step[1] === 'finished') window._rateTrip = t.trip_id; // لتقييم الزبون بعد الرحلة
       var r = queue().length ? { error: { message: 'offline' } }
         : await withTimeout(sb.rpc('set_trip_status', { p_trip: t.trip_id, p_status: step[1], p_wait_seconds: waitSecs(t.trip_id), p_km: act.km, p_at: act.at }), 12000);
       if (r.error && isNet(r.error)) {
@@ -342,7 +347,7 @@ window.rideHome = async function (sb, driver) {
         return;
       }
       ping('ride');
-      if (r.error) { btn.disabled = false; return showBill(r.error.message); }
+      if (r.error) { btn.disabled = false; return showBill(/too_far_from_customer/.test(r.error.message) ? 'إنت لسا بعيد عن مكان الزبون (أكتر من 500 متر). لما توصل جرّب كمان مرة' : /location_stale/.test(r.error.message) ? 'موقعك ما وصل للسيرفر من شوي. تأكد إن الموقع (GPS) والنت شغّالين، واستنى ثواني وجرّب كمان مرة' : r.error.message); }
       net(true);
       if (step[1] === 'finished') { if (window.sendPath) sendPath(t.trip_id); window._billInfo = { km: act.km, from: t.pickup_name, to: t.dest_name, min: t.started_at ? Math.round((Date.now() - new Date(t.started_at).getTime()) / 60000) : null }; curTrip = null; lsSet('cap_ride', null); waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
       refresh();
@@ -436,8 +441,20 @@ window.rideHome = async function (sb, driver) {
     var p = q('rpanel');
     p.innerHTML = '';
     clearRoute();
-    add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : 'بانتظار طلبات قريبة... 🕐', 'rh');
-    if (!me) add(p, 'div', 'فعّل الموقع لتشوف الطلبات القريبة منك بس', 'rcard');
+    add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : (!me && window.capGpsErr === 1 ? 'ما رح توصلك طلبات هلأ' : 'بانتظار طلبات قريبة... 🕐'), 'rh');
+    if (!me) {
+      // بدون موقع ما بيوصل الكابتن ولا طلب (الطلبات بتروح للأقرب): تنبيه واضح وزر محاولة
+      var gc = add(p, 'div', '', 'rcard');
+      if (window.capGpsErr === 1) {
+        add(gc, 'b', '📍 الموقع مسكّر').style.cssText = 'display:block;font-size:17px';
+        add(gc, 'div', 'بدون موقعك ما رح توصلك طلبات، لأنو الطلب بيروح لأقرب كابتن.');
+        add(gc, 'div', 'فعّله من: إعدادات الموبايل ← التطبيقات ← المتصفح ← الأذونات ← الموقع ← سماح', 'rmut');
+        var rt = add(gc, 'button', 'جرّب كمان مرة');
+        rt.type = 'button';
+        rt.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:800 15px Cairo,sans-serif';
+        rt.onclick = function () { window.capGpsErr = 0; if (window.capGps) capGps(true, true); shown = null; refresh(); };
+      } else add(gc, 'div', 'عم نحدد موقعك... 📡');
+    }
     list.forEach(function (o) {
       var c = add(p, 'div', '', 'rcard');
       var hd = add(c, 'div', '', 'rrow');
@@ -453,7 +470,7 @@ window.rideHome = async function (sb, driver) {
         ping('orders'); ping('ride');
         if (r.error) {
           var m = r.error.message;
-          showBill(m.indexOf('own_order') > -1 ? 'هاد طلبك إنت، ما بتقدر تقبله' : m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m.indexOf('wallet_low') > -1 ? 'رصيد محفظتك قليل. ادفع العمولة اللي عليك للمكتب لترجع تستلم طلبات' : m);
+          showBill(m.indexOf('own_order') > -1 ? 'هاد طلبك إنت، ما بتقدر تقبله' : m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m.indexOf('driver_offline') > -1 ? 'لازم تكون متصل لتقبل طلبات' : m.indexOf('location_stale') > -1 ? 'موقعك ما وصل للسيرفر من شوي. تأكد إن الموقع والنت شغّالين وجرّب كمان مرة' : m.indexOf('too_far') > -1 ? 'إنت بعيد كتير عن هالزبون' : m.indexOf('wallet_low') > -1 ? 'رصيد محفظتك قليل. ادفع العمولة اللي عليك للمكتب لترجع تستلم طلبات' : m);
           shown = null;
         }
         refresh();
@@ -504,6 +521,9 @@ window.rideHome = async function (sb, driver) {
       q('rpanel').textContent = 'صار خطأ: ' + (e.message || e);
     } finally {
       busy = false;
+      // وقت الرحلة زر "أماكن الطلبات" بيختفي (كان يغطي على السيارة والطريق)
+      heatBtn.style.display = curTrip ? 'none' : '';
+      if (curTrip && heat) { map.removeLayer(heat); heat = null; heatBtn.style.background = '#121614'; }
     }
   }
   refresh();
@@ -536,6 +556,26 @@ window.rideHome = async function (sb, driver) {
       if (!r.error || !/fetch|network|Failed/i.test(r.error.message || '')) { try { localStorage.removeItem('path_' + i); } catch (e) {} }
     }, function () {});
   };
+  // مسارات علقت بالموبايل (النت انقطع وقت الإرسال): منبعتها مرة لما يفتح التطبيق، والسيرفر بيرفض القديم فبتنمسح
+  setTimeout(function () {
+    if (!navigator.onLine) return;
+    try {
+      // ما منلمس الرحلة الحالية ولا رحلة لسا إنهاؤها مستني النت
+      var busy = {}, r = JSON.parse(localStorage.getItem('cap_ride') || 'null'), q = JSON.parse(localStorage.getItem('cap_q') || '[]') || [];
+      if (r && r.trip_id) busy[r.trip_id] = 1;
+      q.forEach(function (a) { if (a && a.trip) busy[a.trip] = 1; });
+      if (id) busy[id] = 1;
+      var ids = Object.keys(localStorage).filter(function (k) { return k.indexOf('path_') === 0 && !busy[k.slice(5)]; }).map(function (k) { return k.slice(5); });
+      if (!ids.length || !window._sb) return;
+      // بنسأل السيرفر: المخلّصة منبعت مسارها، والملغية منمسحها، والشغّالة منتركها
+      _sb.from('trips').select('id,status').in('id', ids).then(function (res) {
+        (res.data || []).forEach(function (t) {
+          if (t.status === 'finished') window.sendPath(t.id);
+          else if (t.status === 'cancelled') { try { localStorage.removeItem('path_' + t.id); } catch (e) {} }
+        });
+      }, function () {});
+    } catch (e) {}
+  }, 20000);
   var F = { opening_fee: 140, min_fare: 200, free_km: 2, per_km: 140 };
   function fare(k) { return Math.round(Math.max(F.min_fare, F.opening_fee + Math.max(0, k - F.free_km) * F.per_km)); }
   window.meterFare = function (k) { return fare(+k || 0); };
@@ -587,14 +627,17 @@ window.rideHome = async function (sb, driver) {
   window.onCaptainPos = function (f) { posListeners.push(f); if (lastPos) f(lastPos); };
   // توفير البطارية: GPS دقيق بس وهو متصل أو برحلة، وغير هيك موقع تقريبي
   var gpsId = null, gpsHigh = null;
-  window.capGps = function (high) {
-    if (!navigator.geolocation || high === gpsHigh) return;
+  window.capGps = function (high, force) {
+    if (!navigator.geolocation || (high === gpsHigh && !force)) return;
     gpsHigh = high;
     if (gpsId != null) navigator.geolocation.clearWatch(gpsId);
     gpsId = navigator.geolocation.watchPosition(function (p) {
-      pos = p.coords; lastPos = p; track(p);
+      pos = p.coords; lastPos = p; track(p); window.capGpsErr = 0;
       posListeners.forEach(function (f) { try { f(p); } catch (e) {} });
-    }, function () {}, high ? { enableHighAccuracy: true, maximumAge: 5000 } : { enableHighAccuracy: false, maximumAge: 120000 });
+    }, function (e) {
+      var was = window.capGpsErr; window.capGpsErr = e && e.code;
+      if (window.capGpsErr !== was && window.capGpsChanged) capGpsChanged();
+    }, high ? { enableHighAccuracy: true, maximumAge: 5000 } : { enableHighAccuracy: false, maximumAge: 120000 });
   };
   capGps(true);
   setInterval(function () {
