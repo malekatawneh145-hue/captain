@@ -401,8 +401,8 @@ window.rideHome = async function (sb, driver) {
     // طوارئ: اتصال بـ 112 + تنبيه فوري للإدارة مع موقع الكابتن
     var sos = add(p, 'button', '🚨 طوارئ');
     sos.style.cssText = 'width:100%;justify-content:center;margin-top:10px;background:transparent;border:1.5px solid #d92d20;color:#d92d20';
-    sos.onclick = function () {
-      if (!confirm('بدك تتصل بالطوارئ (112) وتبعت تنبيه للإدارة مع موقعك؟')) return;
+    sos.onclick = async function () {
+      if (!(await ylAsk('بدك تتصل بالطوارئ (112) وتبعت تنبيه للإدارة مع موقعك؟'))) return;
       sb.rpc('report_sos_captain', { p_lat: me ? me[0] : null, p_lng: me ? me[1] : null }).then(function () {}, function () {});
       location.href = 'tel:112';
     };

@@ -180,7 +180,7 @@
             // الاسم والرقم اللي بيشوفهم الزبون والإدارة محفوظين بجدول drivers
             var dv = cap.drv || {}, nmChanged = up.full_name !== (drvName() || ''), phChanged = up.phone !== (dv.phone || '');
             if (cap.drv && (nmChanged || phChanged)) {
-              if (cap.is_approved && !confirm('تغيير الاسم أو الرقم بيرجّع حسابك للمراجعة، وما بتوصلك طلبات لحتى توافق الإدارة. متأكد؟')) return;
+              if (cap.is_approved && !(await ylAsk('تغيير الاسم أو الرقم بيرجّع حسابك للمراجعة، وما بتوصلك طلبات لحتى توافق الإدارة. متأكد؟'))) return;
               var parts = up.full_name.split(/\s+/), dp = {};
               if (nmChanged) { dp.name = up.full_name; dp.first_name = parts[0] || ''; dp.last_name = parts.slice(1).join(' '); }
               if (phChanged) dp.phone = up.phone;
@@ -210,7 +210,7 @@
         pb.querySelectorAll('input[type=file]').forEach(function (inp) {
           inp.onchange = async function () {
             if (!inp.files[0]) return;
-            if (d.approval === 'approved' && !confirm('حسابك رح يرجع للمراجعة لحتى توافق الإدارة على الورقة الجديدة. متأكد؟')) { inp.value = ''; return; }
+            if (d.approval === 'approved' && !(await ylAsk('حسابك رح يرجع للمراجعة لحتى توافق الإدارة على الورقة الجديدة. متأكد؟'))) { inp.value = ''; return; }
             try {
               say('جاري الرفع...');
               var f = window.capShrink ? await capShrink(inp.files[0]) : inp.files[0];
@@ -346,15 +346,15 @@
         if ($('#cmHomeOff')) $('#cmHomeOff').onclick = async function () { await sb().rpc('set_going_home', { p_on: false }); say('رجعت تستلم كل الطلبات'); pages.settings(); };
         $('#cmCar').onclick = async function () {
           if (cap.is_approved && (($('#cmCt').value.trim() !== (c.type || '')) || ($('#cmCp').value.trim() !== (c.plate || ''))) &&
-              !confirm('إذا غيّرت نوع السيارة أو النمرة، حسابك بيرجع للمراجعة وما بتوصلك طلبات لحتى توافق الإدارة. متأكد؟')) return;
+              !(await ylAsk('إذا غيّرت نوع السيارة أو النمرة، حسابك بيرجع للمراجعة وما بتوصلك طلبات لحتى توافق الإدارة. متأكد؟'))) return;
           var x = await sb().rpc('update_my_car', { p_type: $('#cmCt').value, p_color: $('#cmCc').value, p_plate: $('#cmCp').value });
           say(x.error ? (/missing/.test(x.error.message) ? 'اكتب نوع السيارة ورقم اللوحة' : 'ما انحفظ، جرّب كمان مرة') : 'انحفظت معلومات السيارة ✅');
         };
         $('#cmDel').onclick = async function () {
-          if (!confirm('أكيد بدك تحذف حسابك؟ حسابك بيتوقف هلأ ومنمسح معلوماتك خلال 30 يوم.')) return;
+          if (!(await ylAsk('أكيد بدك تحذف حسابك؟ حسابك بيتوقف هلأ ومنمسح معلوماتك خلال 30 يوم.'))) return;
           var x = await sb().rpc('request_account_deletion', { p_app: 'captain', p_reason: null });
           if (x.error) return say('ما زبط، جرّب كمان مرة');
-          await sb().auth.signOut(); alert('انحذف حسابك.'); location.reload();
+          await sb().auth.signOut(); await ylMsg('انحذف حسابك.'); location.reload();
         };
       }
     };
