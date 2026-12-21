@@ -346,11 +346,11 @@
 
             + '<div class="card"><b>دخل الرحلات</b>'
             + '<div class="row"><span>مجموع الأجرة</span><b>' + money(inc.fare) + '</b></div>'
-            + '<div class="row"><span>خصم الزبون (بيرجعلك)</span><b>+' + money(inc.discount) + '</b></div>'
-            + '<div class="row"><span>أجرة الوقت</span><b>' + money(inc.wait) + '</b></div>'
+            + '<div class="row"><span>منها أجرة وقت</span><b>' + money(inc.wait) + '</b></div>'
+            + '<div class="row"><span>خصم الزبون (برجعلك كتعويض بالمحفظة)</span><b>' + money(inc.discount) + '</b></div>'
             + '<div class="row"><span>العمولة</span><b>−' + money(inc.commission) + '</b></div>'
             + '<div class="row" style="border:0;font-size:17px"><span><b>الصافي</b></span><b style="color:#12A150">' + money(inc.net) + '</b></div>'
-            + '<div class="mut" style="font-size:12px;margin-top:6px">الفرق بين الأجرة والصافي: خصومات، عمولة، وأجرة الوقت.</div></div>'
+            + '<div class="mut" style="font-size:12px;margin-top:6px">الصافي = مجموع الأجرة − العمولة. الخصم بينرجعلك بشكل تعويض بالمحفظة، وأجرة الوقت موجودة أصلاً داخل مجموع الأجرة.</div></div>'
 
             + '<div class="card"><b>حسابك مع الشركة</b>'
             + '<div class="row"><span>كاش استلمته من الزبائن</span><b>' + money(wal.cash_received) + '</b></div>'
