@@ -122,6 +122,7 @@ window.rideHome = async function (sb, driver) {
   // رجع عالتطبيق (من الخرائط أو بعد ما سكّر الشاشة): منرجع نقول للسيرفر إنه متصل ومنبعت موقعه فوراً
   document.addEventListener('visibilitychange', function () {
     if (document.hidden || !alive) return;
+    walAt = 0;
     if (online && !curTrip) goOnline();
     sendLoc(0);
   });
@@ -513,7 +514,7 @@ window.rideHome = async function (sb, driver) {
         ping('orders'); ping('ride');
         if (r.error) {
           var m = r.error.message;
-          showBill(m.indexOf('own_order') > -1 ? 'هاد طلبك إنت، ما بتقدر تقبله' : m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m.indexOf('driver_offline') > -1 ? 'لازم تكون متصل لتقبل طلبات' : m.indexOf('location_stale') > -1 ? 'موقعك ما وصل للسيرفر من شوي. تأكد إن الموقع والنت شغّالين وجرّب كمان مرة' : m.indexOf('not_your_turn') > -1 ? 'هالطلب لسا لكابتن أقرب منك. إذا ما أخده خلال ثواني بيوصلك' : m.indexOf('too_far') > -1 ? 'إنت بعيد كتير عن هالزبون' : m.indexOf('wallet_low') > -1 ? 'رصيد محفظتك قليل. ادفع العمولة اللي عليك للمكتب لترجع تستلم طلبات' : (window.ylErr ? ylErr(m) : 'صار خطأ، جرّب كمان مرة'));
+          showBill(m.indexOf('own_order') > -1 ? 'هاد طلبك إنت، ما بتقدر تقبله' : m.indexOf('order_taken') > -1 ? 'الطلب أخده كابتن ثاني' : m.indexOf('order_expired') > -1 ? 'هاد الطلب انتهت مهلته' : m.indexOf('driver_busy') > -1 ? 'عندك رحلة شغّالة، خلّصها أول' : m.indexOf('no_car') > -1 ? 'ما في سيارة مسجّلة على حسابك، تواصل مع الإدارة' : m.indexOf('driver_offline') > -1 ? 'لازم تكون متصل لتقبل طلبات' : m.indexOf('location_stale') > -1 ? 'موقعك ما وصل للسيرفر من شوي. تأكد إن الموقع والنت شغّالين وجرّب كمان مرة' : m.indexOf('not_your_turn') > -1 ? 'هالطلب لسا لكابتن أقرب منك. إذا ما أخده خلال ثواني بيوصلك' : m.indexOf('too_far') > -1 ? 'إنت بعيد كتير عن هالزبون' : m.indexOf('wallet_low') > -1 ? 'رصيد محفظتك خلص. اشحنها لترجع توصلك الطلبات' : (window.ylErr ? ylErr(m) : 'صار خطأ، جرّب كمان مرة'));
           shown = null;
         }
         refresh();
@@ -532,6 +533,22 @@ window.rideHome = async function (sb, driver) {
     b.type = 'button';
     b.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:800 15px Cairo,sans-serif';
     b.onclick = function () { shown = null; refresh(); };
+  }
+  // رصيده وصل لحد التوقيف: ما بيوصله طلبات لحد ما يشحن
+  var wal = null, walAt = 0;
+  function walletLow(w) {
+    waitTrip(null); clearRoute();
+    var p = q('rpanel'); p.innerHTML = '';
+    add(p, 'b', 'ما رح توصلك طلبات هلأ', 'rh');
+    var c = add(p, 'div', '', 'rcard');
+    add(c, 'b', 'رصيد محفظتك خلص').style.cssText = 'display:block;font-size:17px';
+    var r = add(c, 'div', '', 'rrow'); add(r, 'span', 'رصيدك هلأ'); add(r, 'b', Math.round(+w.balance || 0).toLocaleString('en')).dir = 'ltr';
+    add(c, 'div', 'اشحن محفظتك لترجع توصلك الطلبات. لازم يصير رصيدك أكتر من ' + Math.round(+w.stop || 0).toLocaleString('en') + '.');
+    [['تواصل معنا للشحن', 'support', 1], ['عندي كود شحن', 'wallet', 0]].forEach(function (x) {
+      var b = add(c, 'button', x[0]); b.type = 'button';
+      b.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;min-height:48px;border-radius:14px;font:800 15px Cairo,sans-serif;' + (x[2] ? 'border:0;background:var(--brand);color:#fff' : 'border:1.5px solid var(--line);background:none;color:var(--ink)');
+      b.onclick = function () { var m = window.cmRoot && cmRoot.querySelector('[data-go=' + x[1] + ']'); if (m) m.click(); };
+    });
   }
   async function refresh() {
     if (!alive || busy) return;
@@ -560,6 +577,14 @@ window.rideHome = async function (sb, driver) {
         if (o.error) throw o.error;
         data = o.data || [];
         render = showOrders;
+        // ما في طلبات: يمكن لأنو رصيده خلص (السيرفر ما بيبعتله). منسأل كل 20 ثانية مش كل مرة
+        if (data.length) wal = null;
+        else if (Date.now() - walAt > 20000) {
+          walAt = Date.now();
+          var ws = await withTimeout(sb.rpc('my_wallet_state'), 15000).catch(function () { return {}; });
+          if (!ws.error && ws.data) wal = ws.data.ok ? null : ws.data;
+        }
+        if (wal) { data = wal; render = walletLow; }
         // تسجيل العرض (للإحصائيات) بدون انتظار
         if (data.length) try { sb.rpc('mark_offers_shown', { p_order_ids: data.map(function (x) { return x.id; }) }); } catch (e) {}
       }

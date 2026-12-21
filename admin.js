@@ -418,21 +418,24 @@ var PAGES = {
   wallets: async function () {
     var r = await sb.rpc('admin_wallets');
     if (r.error) throw r.error;
+    var ws = await sb.from('app_config').select('value').eq('key', 'wallet_stop').maybeSingle();
+    var stop = ws.data && ws.data.value !== '' ? +ws.data.value : null;
     body.innerHTML = '';
     h('h3', 'محافظ الكباتن');
-    h('p', 'العمولة بتنخصم لحالها آخر كل رحلة (سالب = الكابتن عليه للتطبيق). فرق كود الخصم بينضاف للكابتن. لما يدفعلك الكابتن سجّل الدفعة هون.', 'mut');
+    h('p', 'الكابتن بيدفعلك وإنت بتشحنله هون، والعمولة بتنخصم من رصيده لحالها آخر كل رحلة.' + (stop == null ? '' : ' لما رصيده يصير ' + money(stop) + ' أو أقل ما بيوصله طلبات.'), 'mut');
     var tot = r.data.reduce(function (a, x) { return a + (+x.balance < 0 ? -x.balance : 0); }, 0);
     h('p', 'المجموع اللي على الكباتن: ' + money(tot));
     r.data.forEach(function (x) {
       var c = h('div', null, 'card'), top = h('div', null, 'row', c);
       h('b', (x.name || 'كابتن') + (x.phone ? ' · ' + x.phone : ''), null, top);
       var bl = h('b', money(x.balance), null, top); bl.style.color = +x.balance < 0 ? '#ff8a8a' : '#3DDC84';
-      if (x.last_topup) h('div', 'آخر دفعة: ' + when(x.last_topup), 'mut', c);
+      if (stop != null && +x.balance <= stop) h('span', 'موقوف: ما بيوصله طلبات', 'tag t-cancelled', c);
+      if (x.last_topup) h('div', 'آخر شحن: ' + when(x.last_topup), 'mut', c);
       var row = h('div', null, 'row', c); row.style.gap = '8px';
       var amt = h('input', null, null, row); amt.type = 'number'; amt.placeholder = 'المبلغ'; amt.style.flex = '1';
-      h('button', 'سجّل دفعة', 'sm ok', row).onclick = async function () {
+      h('button', 'اشحن', 'sm ok', row).onclick = async function () {
         var v = Math.round(+amt.value); if (!v) return alert('اكتب المبلغ');
-        if (!(await ylAsk('تسجيل ' + money(v) + ' لـ ' + (x.name || 'الكابتن') + '؟'))) return;
+        if (!(await ylAsk((v > 0 ? 'شحن ' : 'خصم ') + money(Math.abs(v)) + (v > 0 ? ' لـ ' : ' من ') + (x.name || 'الكابتن') + '؟'))) return;
         var u = await sb.rpc('admin_wallet_add', { p_captain: x.captain_id, p_amount: v, p_note: null });
         if (u.error) return alert(/owner_only/.test(u.error.message) ? 'تعديل المحافظ بس لصاحب التطبيق' : u.error.message); show();
       };
@@ -670,9 +673,9 @@ var PAGES = {
     var pct = h('input'); pct.type = 'number'; pct.min = 0; pct.max = 50; pct.value = c.commission_percent || 0;
     h('label', 'رقم خدمة العملاء (واتساب)', 'f');
     var ph = h('input'); ph.type = 'tel'; ph.dir = 'ltr'; ph.value = c.support_phone || '';
-    h('label', 'أقصى مبلغ بيقدر يكون على الكابتن — إذا تعدّاه ما بيستلم طلبات لحد ما يدفع. فاضي = بدون حد', 'f');
+    h('label', 'وقّف الطلبات عن الكابتن لما رصيده يصير هالمبلغ أو أقل، لحد ما يشحن. فاضي = ما منوقّف حدا', 'f');
     var wl = h('input'); wl.type = 'number'; wl.min = 0; wl.dir = 'ltr';
-    wl.value = c.wallet_min && Number(c.wallet_min) < 0 ? -Number(c.wallet_min) : '';
+    wl.value = c.wallet_stop || '';
     var msg = h('div', '', null); msg.id = 'msg';
     var save = h('button', 'حفظ', 'p');
     save.onclick = async function () {
@@ -686,7 +689,7 @@ var PAGES = {
       });
       if (!r.error) r = await sb.rpc('admin_set_wallet_limit', { p_max_debt: wl.value.trim() === '' ? null : Math.max(0, Number(wl.value) || 0) });
       save.disabled = false;
-      msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅';
+      msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅' + (!ph.value.trim() && c.support_phone ? ' (رقم خدمة العملاء ما انمسح، ضلّ ' + c.support_phone + '. لتغيّره اكتب الجديد)' : '');
     };
   }
 };

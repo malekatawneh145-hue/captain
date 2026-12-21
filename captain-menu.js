@@ -276,7 +276,7 @@
         openPanel('المحفظة', '<div class="mut">جاري التحميل...</div>');
         await load();
         var r = await sb().from('wallet_transactions').select('amount,type,note,created_at').eq('captain_id', uid).order('created_at', { ascending: false }).limit(30);
-        var tl = { topup: 'دفعة للمكتب', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة', captain_promo: 'كود خصم 🎁' };
+        var tl = { topup: 'شحن رصيد', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة', captain_promo: 'كود خصم 🎁' };
         pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + '</div>' +
           '<div class="card"><label style="margin-top:0">عندك كود من الإدارة؟</label><input type="text" id="cmPc" placeholder="اكتب الكود" dir="ltr" style="text-transform:uppercase">' +
           '<button class="act gold" id="cmPcGo">فعّل الكود</button></div>' +
