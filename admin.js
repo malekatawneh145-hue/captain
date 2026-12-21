@@ -471,7 +471,7 @@ var PAGES = {
     var tg = fld('لمين', document.createElement('select'));
     [['customer', 'للزبون'], ['captain', 'للكابتن']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; tg.appendChild(op); });
     var kd = fld('نوع الخصم', document.createElement('select'));
-    [['percent', 'نسبة %'], ['amount', 'مبلغ ثابت (ل.س)']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; kd.appendChild(op); });
+    [['percent', 'نسبة %'], ['amount', 'مبلغ ثابت']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; kd.appendChild(op); });
     var val = fld('القيمة', document.createElement('input')); val.type = 'number'; val.min = '1'; val.inputMode = 'numeric';
     var mx = fld('أقصى خصم بالليرة (اختياري، للنسبة)', document.createElement('input')); mx.type = 'number'; mx.min = '0';
     var mu = fld('عدد الاستعمالات الكلي (اختياري)', document.createElement('input')); mu.type = 'number'; mu.min = '1';
@@ -582,7 +582,7 @@ var PAGES = {
     body.innerHTML = '';
     h('h3', 'أسعار الرحلة');
     var F = {};
-    [['opening_fee', 'فتحة العداد (ل.س)'], ['min_fare', 'أقل أجرة (ل.س)'], ['free_km', 'كيلومترات مشمولة بالفتحة'], ['per_km', 'سعر الكيلو بعدها (ل.س)']].forEach(function (x) {
+    [['opening_fee', 'فتحة العداد'], ['min_fare', 'أقل أجرة'], ['free_km', 'كيلومترات مشمولة بالفتحة'], ['per_km', 'سعر الكيلو بعدها']].forEach(function (x) {
       h('label', x[1], 'f'); var i = h('input'); i.type = 'number'; i.min = 0; i.step = 'any'; i.value = fs[x[0]] != null ? fs[x[0]] : ''; F[x[0]] = i;
     });
     var ex = h('p', '', 'mut');
@@ -597,7 +597,7 @@ var PAGES = {
     var pct = h('input'); pct.type = 'number'; pct.min = 0; pct.max = 50; pct.value = c.commission_percent || 0;
     h('label', 'رقم خدمة العملاء (واتساب)', 'f');
     var ph = h('input'); ph.type = 'tel'; ph.dir = 'ltr'; ph.value = c.support_phone || '';
-    h('label', 'أقصى مبلغ بيقدر يكون على الكابتن (ل.س) — إذا تعدّاه ما بيستلم طلبات لحد ما يدفع. فاضي = بدون حد', 'f');
+    h('label', 'أقصى مبلغ بيقدر يكون على الكابتن — إذا تعدّاه ما بيستلم طلبات لحد ما يدفع. فاضي = بدون حد', 'f');
     var wl = h('input'); wl.type = 'number'; wl.min = 0; wl.dir = 'ltr';
     wl.value = c.wallet_min && Number(c.wallet_min) < 0 ? -Number(c.wallet_min) : '';
     var msg = h('div', '', null); msg.id = 'msg';
