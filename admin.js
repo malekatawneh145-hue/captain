@@ -582,14 +582,17 @@ var PAGES = {
     body.innerHTML = '';
     h('h3', 'أسعار الرحلة');
     var F = {};
-    [['opening_fee', 'فتحة العداد (ل.س)'], ['min_fare', 'أقل أجرة (ل.س)'], ['free_km', 'كيلومترات مشمولة بالفتحة'], ['per_km', 'سعر الكيلو بعدها (ل.س)']].forEach(function (x) {
+    [['opening_fee', 'فتحة العداد'], ['min_fare', 'أقل أجرة'], ['free_km', 'كيلومترات مشمولة بالفتحة'], ['per_km', 'سعر الكيلو بعدها'], ['wait_free_minutes', 'دقائق مشمولة بالفتحة'], ['wait_per_minute', 'سعر الدقيقة بعدها']].forEach(function (x) {
       h('label', x[1], 'f'); var i = h('input'); i.type = 'number'; i.min = 0; i.step = 'any'; i.value = fs[x[0]] != null ? fs[x[0]] : ''; F[x[0]] = i;
     });
     var ex = h('p', '', 'mut');
     function example() {
-      var km = 5, v = function (k) { return Number(F[k].value) || 0; };
-      var p = Math.max(v('min_fare'), v('opening_fee') + Math.max(0, km - v('free_km')) * v('per_km'));
-      ex.textContent = 'مثال: رحلة 5 كم = ' + money(p) + ' (ما في أجرة على الوقت)';
+      var km = 5, min = 20, v = function (k) { return Number(F[k].value) || 0; };
+      var pNoWait = Math.max(v('min_fare'), v('opening_fee') + Math.max(0, km - v('free_km')) * v('per_km'));
+      var pWait = Math.max(v('min_fare'), v('opening_fee') + Math.max(0, km - v('free_km')) * v('per_km') + Math.max(0, min - v('wait_free_minutes')) * v('wait_per_minute'));
+      ex.textContent = v('wait_per_minute') > 0
+        ? 'مثال: رحلة 5 كم بـ 20 دقيقة = ' + money(pWait) + ' (بدون وقت: ' + money(pNoWait) + ')'
+        : 'مثال: رحلة 5 كم = ' + money(pNoWait) + ' (ما في أجرة على الوقت)';
     }
     Object.keys(F).forEach(function (k) { F[k].oninput = example; }); example();
     h('h3', 'العمولة والدعم');
@@ -637,7 +640,7 @@ var PAGES = {
       var n = function (k) { return Number(F[k].value); };
       var r = await sb.rpc('admin_set_settings', {
         p_opening_fee: Math.round(n('opening_fee')), p_min_fare: Math.round(n('min_fare')), p_free_km: n('free_km'), p_per_km: Math.round(n('per_km')),
-        p_wait_free_minutes: 0, p_wait_per_minute: 0, // ما في أجرة على الوقت
+        p_wait_free_minutes: n('wait_free_minutes'), p_wait_per_minute: Math.round(n('wait_per_minute')),
         p_commission_percent: Number(pct.value) || 0, p_support_phone: ph.value.trim()
       });
       if (!r.error) r = await sb.rpc('admin_set_wallet_limit', { p_max_debt: wl.value.trim() === '' ? null : Math.max(0, Number(wl.value) || 0) });
