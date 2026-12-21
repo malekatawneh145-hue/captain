@@ -173,7 +173,36 @@
           '<label>رقم الهاتف</label><input type="tel" id="cmP" value="' + esc((cap.drv && cap.drv.phone) || cap.phone) + '">' +
           (cap.is_approved ? '<div class="mut" style="margin-top:6px">تغيير الاسم أو الرقم بيرجّع حسابك للمراجعة لحتى توافق الإدارة.</div>' : '') +
           '<label>الإيميل</label><input type="email" id="cmE" value="' + esc(cap.email) + '">' +
-          '<button class="act gold" id="cmSave">حفظ</button>');
+          '<button class="act gold" id="cmSave">حفظ</button>' +
+          '<div class="card" style="margin-top:14px"><b>تغيير كلمة السر</b>' +
+          '<label>كلمة السر القديمة</label><input type="password" id="cmPwOld" autocomplete="current-password">' +
+          '<label>كلمة السر الجديدة (8 أحرف على الأقل)</label><input type="password" id="cmPwNew" autocomplete="new-password">' +
+          '<label>تأكيد كلمة السر الجديدة</label><input type="password" id="cmPwNew2" autocomplete="new-password">' +
+          '<button class="act gold" id="cmPwSave">تغيير كلمة السر</button></div>');
+        $('#cmPwSave').onclick = async function () {
+          var oldP = $('#cmPwOld').value, newP = $('#cmPwNew').value, newP2 = $('#cmPwNew2').value;
+          if (!oldP) return say('اكتب كلمة السر القديمة');
+          if (newP.length < 8) return say('كلمة السر الجديدة لازم 8 أحرف على الأقل');
+          if (newP !== newP2) return say('كلمتا السر غير متطابقتين');
+          if (newP === oldP) return say('كلمة السر الجديدة لازم تكون غير القديمة');
+          var btn = this; btn.disabled = true; btn.textContent = 'عم يتغيّر…';
+          try {
+            var chk = await sb().auth.signInWithPassword({ email: cap.email, password: oldP });
+            if (chk.error) throw new Error('old_wrong');
+            var up = await sb().auth.updateUser({ password: newP });
+            if (up.error && /reauthenticat|nonce/i.test(up.error.message || '')) {
+              await sb().auth.reauthenticate();
+              var code = window.ylPrompt ? await ylPrompt('بعتنالك رمز على إيميلك لتأكيد تغيير كلمة السر. اكتبه هون:') : null;
+              if (!code) throw new Error('no_code');
+              up = await sb().auth.updateUser({ password: newP, nonce: String(code).trim() });
+            }
+            if (up.error) throw up.error;
+            $('#cmPwOld').value = $('#cmPwNew').value = $('#cmPwNew2').value = '';
+            say('تم تغيير كلمة السر ✅');
+          } catch (e) {
+            say(e.message === 'old_wrong' ? 'كلمة السر القديمة غلط' : e.message === 'no_code' ? 'ما انتغيّرت' : (window.ylErr ? ylErr(e) : 'ما قدرنا نغيّر كلمة السر'));
+          } finally { btn.disabled = false; btn.textContent = 'تغيير كلمة السر'; }
+        };
         $('#cmSave').onclick = async function () {
           try {
             var up = { full_name: $('#cmN').value.trim(), phone: $('#cmP').value.trim(), email: $('#cmE').value.trim() };
