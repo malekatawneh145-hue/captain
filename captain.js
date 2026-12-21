@@ -20,7 +20,8 @@
     [/password should be at least|weak_password|password is too weak|weak password/i, 'كلمة السر ضعيفة، لازم 8 أحرف على الأقل'],
     [/same password|different from the old/i, 'كلمة السر الجديدة لازم تكون غير القديمة'],
     [/invalid.*email|email.*invalid|unable to validate email/i, 'الإيميل مش مكتوب صح'],
-    [/rate limit|too many|security purposes|seconds/i, 'محاولات كتير، استنى دقيقة وجرّب'],
+    [/rate limit|too many|security purposes|seconds/i, 'حاول بعد 60 ثانية'],
+    [/email.*send|smtp|email.*not.*sent|provider/i, 'ما قدرنا نبعت الرمز هلأ، حاول بعد 60 ثانية'],
     [/expired|invalid.*(otp|token)|token.*(expired|invalid)/i, 'الرمز غلط أو انتهت مدته'],
     [/network|fetch|failed to fetch|timeout/i, 'النت ضعيف أو مقطوع، جرّب كمان مرة'],
     [/signups not allowed|signup.*disabled/i, 'التسجيل موقّف هلأ، جرّب بعدين']];
