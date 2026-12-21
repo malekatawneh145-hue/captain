@@ -305,22 +305,76 @@
         });
       },
       profit: async function () {
-        openPanel('الأرباح', '<div class="mut">جاري التحميل...</div>');
-        var r = await sb().rpc('my_earnings');
-        if (r.error) { pb.innerHTML = '<div class="mut">ما قدرنا نجيب الأرباح: ' + esc(r.error.message) + '</div>'; return; }
-        var e = r.data || {};
-        function box(t, s, c) { return '<div class="card"><div class="mut">' + t + '</div><div class="big" style="margin:4px 0">' + money(s) + '</div><div class="mut">' + (c || 0) + ' رحلة</div></div>'; }
-        pb.innerHTML = box('اليوم', e.today_sum, e.today_cnt) + box('آخر 7 أيام', e.week_sum, e.week_cnt) +
-          box('هالشهر', e.month_sum, e.month_cnt) + box('المجموع الكلي', e.all_sum, e.all_cnt);
-        // كشف الأسبوع: كل يوم لحال
-        var t = await sb().rpc('my_driver_trips'), days = {};
-        (t.data || []).forEach(function (x) {
-          if (x.status !== 'finished' || Date.now() - new Date(x.at) > 7 * 864e5) return;
-          var k = new Date(x.at).toLocaleDateString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'numeric' });
-          days[k] = days[k] || { n: 0, s: 0 }; days[k].n++; days[k].s += +x.price || 0;
-        });
-        var ks = Object.keys(days);
-        pb.innerHTML += '<div class="card"><b>كشف آخر 7 أيام</b>' + (ks.length ? ks.map(function (k) { return '<div class="row"><span>' + k + '<div class="mut">' + days[k].n + ' رحلة</div></span><b>' + money(days[k].s) + '</b></div>'; }).join('') : '<div class="mut">ما في رحلات منتهية بآخر أسبوع</div>') + '</div>';
+        openPanel('الأرباح', '<div class="mut">جاري التحميل…</div>');
+        var period = 'day';
+        async function render() {
+          pb.innerHTML = '<div class="mut">جاري التحميل…</div>';
+          var r = await sb().rpc('my_earnings_full', { p_period: period });
+          if (r.error) { pb.innerHTML = '<div class="mut">ما قدرنا نجيب الأرباح: ' + esc(r.error.message) + '</div>'; return; }
+          var e = r.data || {}, orders = e.orders || {}, inc = e.income || {}, wal = e.wallet || {}, chart = e.chart7 || [];
+          function pct(n, d) { d = +d || 0; if (!d) return '0%'; return Math.round(100 * (+n || 0) / d) + '%'; }
+          function fmtHrs(s) { s = +s || 0; var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? (h + ' س ' + m + ' د') : (m + ' د'); }
+          var mx = Math.max.apply(null, chart.map(function (d) { return +d.net || 0; }).concat([1]));
+          var bars = chart.slice().reverse().map(function (d) {
+            var h = Math.round(80 * (+d.net || 0) / mx);
+            return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">'
+              + '<div style="font:700 11px Cairo,sans-serif">' + money(+d.net || 0) + '</div>'
+              + '<div style="width:100%;height:84px;display:flex;align-items:flex-end;justify-content:center">'
+              + '<div style="width:60%;height:' + Math.max(2, h) + 'px;background:#12A150;border-radius:6px 6px 0 0"></div></div>'
+              + '<div class="mut" style="font-size:11px">' + esc(d.label || '') + '</div>'
+              + '<div class="mut" style="font-size:10px">' + (+d.trips || 0) + ' رحلة</div></div>';
+          }).join('');
+          var cashOwed = (+wal.balance || 0);
+          var owedLine = cashOwed < 0
+            ? '<b style="color:#e55">عليك للشركة ' + money(-cashOwed) + '</b>'
+            : (cashOwed > 0 ? '<b style="color:#12A150">إلك عند الشركة ' + money(cashOwed) + '</b>'
+                            : '<b>متوازن</b>');
+
+          pb.innerHTML =
+            '<div style="display:flex;gap:6px;margin-bottom:10px"><button class="act gold" id="pd" style="flex:1' + (period === 'day' ? '' : ';opacity:.5') + '">اليوم</button><button class="act gold" id="pw" style="flex:1' + (period === 'week' ? '' : ';opacity:.5') + '">هالأسبوع</button></div>'
+
+            + '<div class="card"><b>رسم بياني (آخر 7 أيام) · الصافي اليومي</b>'
+            + '<div style="display:flex;gap:4px;margin-top:10px;align-items:flex-end">' + bars + '</div></div>'
+
+            + '<div class="card"><b>الإحصائيات</b>'
+            + '<div class="row"><span>الوقت أونلاين</span><b>' + fmtHrs(e.online_seconds) + '</b></div>'
+            + '<div class="row"><span>الطلبات اللي وصلتك</span><b>' + (+orders.shown || 0) + '</b></div>'
+            + '<div class="row"><span>قبلتها</span><b>' + (+orders.accepted || 0) + ' <span class="mut">(' + pct(orders.accepted, orders.shown) + ')</span></b></div>'
+            + '<div class="row"><span>كمّلتها</span><b>' + (+orders.completed || 0) + '</b></div>'
+            + '<div class="row"><span>تجاهلتها / ما ردّيت</span><b>' + (+orders.ignored || 0) + '</b></div>'
+            + '<div class="row"><span>انلغت</span><b>' + (+orders.cancelled || 0) + '</b></div></div>'
+
+            + '<div class="card"><b>دخل الرحلات</b>'
+            + '<div class="row"><span>مجموع الأجرة</span><b>' + money(inc.fare) + '</b></div>'
+            + '<div class="row"><span>خصم الزبون (بيرجعلك)</span><b>+' + money(inc.discount) + '</b></div>'
+            + '<div class="row"><span>أجرة الوقت</span><b>' + money(inc.wait) + '</b></div>'
+            + '<div class="row"><span>العمولة</span><b>−' + money(inc.commission) + '</b></div>'
+            + '<div class="row" style="border:0;font-size:17px"><span><b>الصافي</b></span><b style="color:#12A150">' + money(inc.net) + '</b></div>'
+            + '<div class="mut" style="font-size:12px;margin-top:6px">الفرق بين الأجرة والصافي: خصومات، عمولة، وأجرة الوقت.</div></div>'
+
+            + '<div class="card"><b>حسابك مع الشركة</b>'
+            + '<div class="row"><span>كاش استلمته من الزبائن</span><b>' + money(wal.cash_received) + '</b></div>'
+            + '<div class="row"><span>انخصم (عمولة)</span><b>−' + money(wal.commission_deducted) + '</b></div>'
+            + '<div class="row"><span>انضاف (شحن/أكواد/تعويض)</span><b>+' + money(wal.credits_added) + '</b></div>'
+            + '<div class="row" style="border:0;font-size:17px"><span>الرصيد الحالي</span>' + owedLine + '</div></div>'
+
+            + '<div class="card" id="pw-log"><b>سجل المحفظة</b><div class="mut">جاري التحميل…</div></div>';
+
+          $('#pd').onclick = function () { period = 'day'; render(); };
+          $('#pw').onclick = function () { period = 'week'; render(); };
+
+          var wl = await sb().rpc('my_wallet_log', { p_limit: 50 });
+          var items = wl.data || [], tl = { topup: 'شحن', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'تعويض خصم زبون', adjust: 'تصحيح', captain_promo: 'كود خصم' };
+          var box = document.getElementById('pw-log'); if (!box) return;
+          box.innerHTML = '<b>سجل المحفظة</b>' + (items.length
+            ? items.map(function (t) {
+                var neg = (+t.amount) < 0;
+                return '<div class="row"><span>' + esc(tl[t.type] || t.type || '-') + '<div class="mut">' + new Date(t.created_at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { dateStyle: 'short', timeStyle: 'short' }) + '</div></span>'
+                     + '<b style="color:' + (neg ? '#e55' : '#12A150') + '">' + (neg ? '−' : '+') + money(Math.abs(+t.amount)) + '</b></div>';
+              }).join('')
+            : '<div class="mut">ما في حركات لسا</div>');
+        }
+        render();
       },
       complaint: function () {
         openPanel('شكوى أو مشكلة',

@@ -558,6 +558,8 @@ window.rideHome = async function (sb, driver) {
         if (o.error) throw o.error;
         data = o.data || [];
         render = showOrders;
+        // تسجيل العرض (للإحصائيات) بدون انتظار
+        if (data.length) try { sb.rpc('mark_offers_shown', { p_order_ids: data.map(function (x) { return x.id; }) }); } catch (e) {}
       }
       // قائمة الطلبات: المسافة لحالها ما بتعيد رسم الكروت (كانت تنرسم تحت الإصبع كل ما يتحرك الكابتن)
       var isList = render === showOrders;
