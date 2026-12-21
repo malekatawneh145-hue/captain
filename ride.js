@@ -132,6 +132,7 @@ window.rideHome = async function (sb, driver) {
     if (online) { window.ylAskNotify && ylAskNotify(); keepAwake(); }
     else if (lock) { lock.release(); lock = null; }
     localStorage.setItem('cap_online', online ? '1' : '0');
+    if (window.ylPushDuty) ylPushDuty(online);
     paintOnline();
     goOnline();
     shown = null; refresh();
@@ -139,6 +140,7 @@ window.rideHome = async function (sb, driver) {
 
   q('rout').onclick = async function () {
     await sb.rpc('set_my_online', { p_online: false });
+    if (window.ylPushOff) await ylPushOff();
     alive = false;
     clearInterval(timer);
     await sb.auth.signOut();

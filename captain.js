@@ -210,7 +210,7 @@
       '<p id="msg" style="text-align:center"></p>' +
       '<button class="p" id="send">إرسال للمراجعة</button>' +
       '<button id="lo">تسجيل الخروج</button>');
-    $('lo').onclick = function () { sb.auth.signOut(); };
+    $('lo').onclick = async function () { if (window.ylPushOff) await ylPushOff(); sb.auth.signOut(); };
     $('send').onclick = async function () {
       if (!$('f1').files[0] || !$('f2').files[0] || !$('f3').files[0]) {
         $('msg').textContent = 'لازم ترفع الصور الثلاث';
@@ -262,11 +262,11 @@
     view(title,
       '<p style="text-align:center;line-height:1.8;color:' + color + '">' + text + '</p>' +
       '<button id="lo">تسجيل الخروج</button>');
-    $('lo').onclick = function () { sb.auth.signOut(); };
+    $('lo').onclick = async function () { if (window.ylPushOff) await ylPushOff(); sb.auth.signOut(); };
   }
 
   // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
-  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=39'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=40'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
   function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
   async function offlineStart() {
     var sess = (await sb.auth.getSession()).data.session;
