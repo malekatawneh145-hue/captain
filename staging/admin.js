@@ -597,6 +597,13 @@ var PAGES = {
     var pct = h('input'); pct.type = 'number'; pct.min = 0; pct.max = 50; pct.value = c.commission_percent || 0;
     h('label', 'رقم خدمة العملاء (واتساب)', 'f');
     var ph = h('input'); ph.type = 'tel'; ph.dir = 'ltr'; ph.value = c.support_phone || '';
+
+    h('h3', 'شاشة الترحيب (كود الدعوة للزبون الجديد)');
+    h('label', 'النص اللي بيظهر للزبون الجديد تحت العنوان', 'f');
+    var itx = h('textarea'); itx.rows = 3; itx.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Cairo,sans-serif;resize:vertical';
+    itx.value = c.invite_text || 'ابعت كودك لأصحابك واستفيدوا مع بعض من يلا توصيله.';
+    h('p', 'بتخلق كود شحن رصيد من تبويب "أكواد الخصم" (نوع "رصيد للزبون 💰")، وبتعطيه للزبون الجديد ليدخّله بشاشة الترحيب.', 'mut');
+
     h('label', 'أقصى مبلغ بيقدر يكون على الكابتن (ل.س) — إذا تعدّاه ما بيستلم طلبات لحد ما يدفع. فاضي = بدون حد', 'f');
     var wl = h('input'); wl.type = 'number'; wl.min = 0; wl.dir = 'ltr';
     wl.value = c.wallet_min && Number(c.wallet_min) < 0 ? -Number(c.wallet_min) : '';
@@ -612,6 +619,7 @@ var PAGES = {
         p_commission_percent: Number(pct.value) || 0, p_support_phone: ph.value.trim()
       });
       if (!r.error) r = await sb.rpc('admin_set_wallet_limit', { p_max_debt: wl.value.trim() === '' ? null : Math.max(0, Number(wl.value) || 0) });
+      if (!r.error) r = await sb.rpc('admin_set_invite_text', { p_text: itx.value });
       save.disabled = false;
       msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅';
     };
