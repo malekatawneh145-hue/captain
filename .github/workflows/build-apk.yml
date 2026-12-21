@@ -29,10 +29,24 @@ jobs:
           npx cap add android || true
           npx cap sync android
 
-      - name: Icon + name overrides
+      - name: Icon + name + permissions
         working-directory: mobile-${{ matrix.app }}
         run: |
           cp -r android-overrides/* android/
+          python3 - <<'PY'
+          import re
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          perms=['android.permission.CAMERA','android.permission.RECORD_AUDIO',
+                 'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION',
+                 'android.permission.READ_EXTERNAL_STORAGE','android.permission.WRITE_EXTERNAL_STORAGE',
+                 'android.permission.READ_MEDIA_IMAGES','android.permission.POST_NOTIFICATIONS',
+                 'android.permission.VIBRATE','android.permission.FOREGROUND_SERVICE']
+          lines=''.join(f'    <uses-permission android:name="{x}"/>\n' for x in perms if x not in s)
+          feats='<uses-feature android:name="android.hardware.camera" android:required="false"/>\n    '
+          s=re.sub(r'(<manifest[^>]*>\s*)',r'\1'+lines+'    '+feats,s,count=1)
+          open(p,'w').write(s)
+          PY
           NAME="Yalla $(echo ${{ matrix.app }} | sed 's/^./\U&/')"
           sed -i "s|<string name=\"app_name\">.*</string>|<string name=\"app_name\">$NAME</string>|" android/app/src/main/res/values/strings.xml || true
           sed -i "s|<string name=\"title_activity_main\">.*</string>|<string name=\"title_activity_main\">$NAME</string>|" android/app/src/main/res/values/strings.xml || true
