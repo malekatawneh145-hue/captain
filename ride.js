@@ -89,7 +89,7 @@ window.rideHome = async function (sb, driver) {
         ping('ride');
         if (a.status === 'finished' && window.sendPath) sendPath(a.trip);
         if (a.status === 'finished' && r.data != null && Math.round(+r.data) !== Math.round(+a.shown || 0))
-          showBill('رجع النت ✅\nالمبلغ النهائي من الزبون: ' + Number(r.data));
+          showBill('رجع النت ✅\nالمبلغ النهائي من الزبون: ' + Number(r.data).toLocaleString('en') + '\nبالليرة السورية الجديدة');
       }
       return true;
     } finally { flushing = false; }
@@ -309,7 +309,7 @@ window.rideHome = async function (sb, driver) {
     // لوحة العداد وقت الرحلة: الأجرة لهلأ والمسافة والوقت والباقي
     if (started) {
       var mp = add(p, 'div', '', 'rmeter');
-      add(mp, 'div', 'الأجرة لهلأ', 'rmut');
+      add(mp, 'div', 'الأجرة لهلأ · بالليرة الجديدة', 'rmut');
       var big = add(mp, 'div', '', 'rfare');
       var bar = add(add(mp, 'div', '', 'rbar'), 'i');
       var lim = add(mp, 'div', '', 'rmut');
@@ -368,7 +368,7 @@ window.rideHome = async function (sb, driver) {
           act.shown = est;
           lsSet('cap_q', queue().concat([act])); lsSet('cap_ride', null);
           curTrip = null; waitDone(t.trip_id, null, t.promo_code); shown = 'queued'; queuedPanel();
-          showBill('ما في نت، بس الرحلة انحفظت ✅' + (est != null ? '\nالمبلغ التقريبي من الزبون: ' + est : '') + '\nرح تنبعت للسيرفر لحالها لما يرجع النت');
+          showBill('ما في نت، بس الرحلة انحفظت ✅' + (est != null ? '\nالمبلغ التقريبي من الزبون: ' + Math.round(est).toLocaleString('en') + ' (بالليرة السورية الجديدة)' : '') + '\nرح تنبعت للسيرفر لحالها لما يرجع النت');
         } else {
           lsSet('cap_q', queue().concat([act]));
           var nt = Object.assign({}, t, { status: step[1] }); lsSet('cap_ride', nt);
@@ -730,8 +730,8 @@ function finalBill(price, promo, info) {
   function row(k, v) { if (v == null || v === '') return; var r = document.createElement('div'); r.style.cssText = 'display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line,#2A312D);font-weight:700'; var a = document.createElement('span'); a.textContent = k; a.style.color = 'var(--muted,#9AA49E)'; var b = document.createElement('b'); b.textContent = v; r.append(a, b); c.appendChild(r); }
   var ic = document.createElement('div'); ic.textContent = '✓'; ic.style.cssText = 'width:54px;height:54px;margin:0 auto 8px;border-radius:50%;background:rgba(18,161,80,.18);color:#3DDC84;display:grid;place-items:center;font:800 26px Cairo,sans-serif';
   var l = document.createElement('div'); l.textContent = 'المبلغ المطلوب من الزبون'; l.style.cssText = 'color:var(--muted,#9AA49E);font-weight:600';
-  var n = document.createElement('div'); n.textContent = price; n.style.cssText = 'font:800 44px Cairo,sans-serif;margin:2px 0';
-  var k = document.createElement('div'); k.textContent = 'كاش'; k.style.cssText = 'color:var(--muted,#9AA49E);margin-bottom:12px;font-weight:600';
+  var n = document.createElement('div'); n.textContent = Math.round(price).toLocaleString('en'); n.style.cssText = 'font:800 44px Cairo,sans-serif;margin:2px 0';
+  var k = document.createElement('div'); k.textContent = 'كاش · بالليرة السورية الجديدة'; k.style.cssText = 'color:var(--muted,#9AA49E);margin-bottom:12px;font-weight:600';
   c.append(ic, l, n, k);
   row('المسافة', info.km != null ? (+info.km).toFixed(1) + ' كم' : null);
   row('الوقت', info.min != null ? (window.fmtMin ? fmtMin(info.min) : info.min + ' دقيقة') : null);
