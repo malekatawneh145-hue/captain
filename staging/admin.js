@@ -604,6 +604,28 @@ var PAGES = {
     itx.value = c.invite_text || 'ابعت كودك لأصحابك واستفيدوا مع بعض من يلا توصيله.';
     h('p', 'بتخلق كود شحن رصيد من تبويب "أكواد الخصم" (نوع "رصيد للزبون 💰")، وبتعطيه للزبون الجديد ليدخّله بشاشة الترحيب.', 'mut');
 
+    h('h3', 'ادعُ أصحابك (المكافأة)');
+    h('label', 'النص اللي بيظهر بصفحة "ادعُ أصحابك"', 'f');
+    var rtx = h('textarea'); rtx.rows = 3; rtx.style.cssText = itx.style.cssText;
+    rtx.value = c.invite_reward_text || 'ابعت كودك لأصحابك. صاحبك بياخد خصم على أول رحلة، وإنت بتاخد خصم لما يخلّص رحلته الأولى.';
+    h('label', 'نوع المكافأة', 'f');
+    var rty = h('select'); rty.style.cssText = 'width:100%;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Cairo,sans-serif';
+    [['percent', 'نسبة (%)'], ['amount', 'مبلغ ثابت']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; rty.appendChild(op); });
+    rty.value = c.ref_type || 'percent';
+    var rpctL = h('label', 'نسبة الخصم (%)', 'f');
+    var rpct = h('input'); rpct.type = 'number'; rpct.min = 0; rpct.max = 100; rpct.value = c.ref_percent || 20;
+    var rmaxL = h('label', 'أقصى خصم (ل.س)', 'f');
+    var rmax = h('input'); rmax.type = 'number'; rmax.min = 0; rmax.value = c.ref_max || 300;
+    var ramtL = h('label', 'المبلغ الثابت (ل.س)', 'f');
+    var ramt = h('input'); ramt.type = 'number'; ramt.min = 0; ramt.value = c.ref_amount || 1000;
+    function syncRef() {
+      var pct = rty.value === 'percent';
+      rpctL.style.display = rpct.style.display = pct ? '' : 'none';
+      rmaxL.style.display = rmax.style.display = pct ? '' : 'none';
+      ramtL.style.display = ramt.style.display = pct ? 'none' : '';
+    }
+    rty.onchange = syncRef; syncRef();
+
     h('label', 'أقصى مبلغ بيقدر يكون على الكابتن (ل.س) — إذا تعدّاه ما بيستلم طلبات لحد ما يدفع. فاضي = بدون حد', 'f');
     var wl = h('input'); wl.type = 'number'; wl.min = 0; wl.dir = 'ltr';
     wl.value = c.wallet_min && Number(c.wallet_min) < 0 ? -Number(c.wallet_min) : '';
@@ -620,6 +642,12 @@ var PAGES = {
       });
       if (!r.error) r = await sb.rpc('admin_set_wallet_limit', { p_max_debt: wl.value.trim() === '' ? null : Math.max(0, Number(wl.value) || 0) });
       if (!r.error) r = await sb.rpc('admin_set_invite_text', { p_text: itx.value });
+      if (!r.error) r = await sb.rpc('admin_set_invite_rewards', {
+        p_text: rtx.value, p_type: rty.value,
+        p_percent: rty.value === 'percent' ? (Number(rpct.value) || 0) : null,
+        p_amount: rty.value === 'amount' ? (Number(ramt.value) || 0) : null,
+        p_max: rty.value === 'percent' ? (Number(rmax.value) || null) : null
+      });
       save.disabled = false;
       msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅';
     };
