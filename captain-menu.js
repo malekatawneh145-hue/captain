@@ -132,7 +132,7 @@
     function paint() {
       $('.name').textContent = cap.full_name || 'الكابتن';
       $('.avatar').innerHTML = cap.avatar_url ? '<img alt="" src="' + esc(cap.avatar_url) + '">' : userSvg;
-      var b = root.querySelector('.bal'); if (b) b.textContent = money(bal) + ' ل.س';
+      var b = root.querySelector('.bal'); if (b) b.textContent = money(bal);
     }
 
     async function load() {
@@ -248,7 +248,7 @@
         await load();
         var r = await sb().from('wallet_transactions').select('amount,type,note,created_at').eq('captain_id', uid).order('created_at', { ascending: false }).limit(30);
         var tl = { topup: 'دفعة للمكتب', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة', captain_promo: 'كود خصم 🎁' };
-        pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + ' ل.س</div>' +
+        pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + '</div>' +
           '<div class="card"><label style="margin-top:0">عندك كود من الإدارة؟</label><input type="text" id="cmPc" placeholder="اكتب الكود" dir="ltr" style="text-transform:uppercase">' +
           '<button class="act gold" id="cmPcGo">فعّل الكود</button></div>' +
           ((r.data || []).map(function (t) {
@@ -268,7 +268,7 @@
             return say(/promo_already_used/.test(e) ? 'استعملت هالكود قبل' : /promo_used_up/.test(e) ? 'هالكود خلص، ما عاد يشتغل' : /promo_too_many/.test(e) ? 'جرّبت أكواد كتير، استنى ساعة وجرّب' :
               /not_captain/.test(e) ? 'الكود بيشتغل بعد ما توافق الإدارة على حسابك' : /promo_invalid/.test(e) ? 'الكود مش صحيح أو انتهى' : (window.ylErr ? ylErr(x.error) : 'صار خطأ، جرّب كمان مرة'));
           }
-          say('تم ✅ انضاف ' + money(amt) + ' ل.س لمحفظتك'); pages.wallet();
+          say('تم ✅ انضاف ' + money(amt) + ' لمحفظتك'); pages.wallet();
         };
       },
       notifications: async function () {
@@ -286,7 +286,7 @@
         var st = { coming: 'رايح للزبون', arrived: 'وصلت للزبون', started: 'بالرحلة', finished: 'منتهية ✅', cancelled: 'ملغاة ❌' };
         var list = r.data || [];
         pb.innerHTML = list.map(function (t, i) {
-          return '<div class="card" data-i="' + i + '"' + (t.status === 'finished' ? ' style="cursor:pointer"' : '') + '><div class="row" style="padding-top:0"><b>' + esc(t.customer || 'زبون') + '</b><b style="color:var(--accent)">' + (t.price == null ? '-' : money(t.price) + ' ل.س') + '</b></div>' +
+          return '<div class="card" data-i="' + i + '"' + (t.status === 'finished' ? ' style="cursor:pointer"' : '') + '><div class="row" style="padding-top:0"><b>' + esc(t.customer || 'زبون') + '</b><b style="color:var(--accent)">' + (t.price == null ? '-' : money(t.price)) + '</b></div>' +
             '<div style="margin-top:8px">من: ' + esc(t.pickup_name || '-') + '</div><div>إلى: ' + esc(t.dest_name || '-') + '</div>' +
             '<div class="mut" style="margin-top:6px">' + new Date(t.at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { dateStyle: 'short', timeStyle: 'short' }) + ' · ' + (st[t.status] || esc(t.status)) + (t.status === 'finished' ? ' · اكبس لتشوف الطريق' : '') + '</div></div>';
         }).join('') || '<div class="mut">ما في رحلات لسا</div>';
@@ -309,7 +309,7 @@
         var r = await sb().rpc('my_earnings');
         if (r.error) { pb.innerHTML = '<div class="mut">ما قدرنا نجيب الأرباح: ' + esc(r.error.message) + '</div>'; return; }
         var e = r.data || {};
-        function box(t, s, c) { return '<div class="card"><div class="mut">' + t + '</div><div class="big" style="margin:4px 0">' + money(s) + ' ل.س</div><div class="mut">' + (c || 0) + ' رحلة</div></div>'; }
+        function box(t, s, c) { return '<div class="card"><div class="mut">' + t + '</div><div class="big" style="margin:4px 0">' + money(s) + '</div><div class="mut">' + (c || 0) + ' رحلة</div></div>'; }
         pb.innerHTML = box('اليوم', e.today_sum, e.today_cnt) + box('آخر 7 أيام', e.week_sum, e.week_cnt) +
           box('هالشهر', e.month_sum, e.month_cnt) + box('المجموع الكلي', e.all_sum, e.all_cnt);
         // كشف الأسبوع: كل يوم لحال
@@ -320,7 +320,7 @@
           days[k] = days[k] || { n: 0, s: 0 }; days[k].n++; days[k].s += +x.price || 0;
         });
         var ks = Object.keys(days);
-        pb.innerHTML += '<div class="card"><b>كشف آخر 7 أيام</b>' + (ks.length ? ks.map(function (k) { return '<div class="row"><span>' + k + '<div class="mut">' + days[k].n + ' رحلة</div></span><b>' + money(days[k].s) + ' ل.س</b></div>'; }).join('') : '<div class="mut">ما في رحلات منتهية بآخر أسبوع</div>') + '</div>';
+        pb.innerHTML += '<div class="card"><b>كشف آخر 7 أيام</b>' + (ks.length ? ks.map(function (k) { return '<div class="row"><span>' + k + '<div class="mut">' + days[k].n + ' رحلة</div></span><b>' + money(days[k].s) + '</b></div>'; }).join('') : '<div class="mut">ما في رحلات منتهية بآخر أسبوع</div>') + '</div>';
       },
       complaint: function () {
         openPanel('شكوى أو مشكلة',

@@ -7,7 +7,7 @@ setInterval(()=>{const t=get();if(t&&has('إنهاء الرحلة')&&km()>t.km){
 function show(d){
   const o=document.createElement('div');
   o.style.cssText='position:fixed;inset:0;z-index:100000;background:#121614;color:#F2F5F3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:20px Cairo,sans-serif';
-  o.innerHTML='<div>الإجمالي</div><div style="font-size:56px;font-weight:700;color:#3DDC84">'+d.fare+' ل.س</div><div>المسافة: '+d.km+' كم</div><div>الوقت: '+(window.fmtMin&&d.min!=='-'?fmtMin(d.min):d.min+' دقيقة')+'</div><div style="margin-top:30px;padding:14px 70px;border-radius:30px;background:#12A150;color:#fff;font-weight:bold">تم</div>';
+  o.innerHTML='<div>الإجمالي</div><div style="font-size:56px;font-weight:700;color:#3DDC84">'+d.fare+'</div><div>المسافة: '+d.km+' كم</div><div>الوقت: '+(window.fmtMin&&d.min!=='-'?fmtMin(d.min):d.min+' دقيقة')+'</div><div style="margin-top:30px;padding:14px 70px;border-radius:30px;background:#12A150;color:#fff;font-weight:bold">تم</div>';
   o.lastChild.onclick=()=>{o.remove();if(window.showRate)showRate(d);};
   document.body.appendChild(o);
 }

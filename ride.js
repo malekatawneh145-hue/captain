@@ -89,7 +89,7 @@ window.rideHome = async function (sb, driver) {
         ping('ride');
         if (a.status === 'finished' && window.sendPath) sendPath(a.trip);
         if (a.status === 'finished' && r.data != null && Math.round(+r.data) !== Math.round(+a.shown || 0))
-          showBill('رجع النت ✅\nالمبلغ النهائي من الزبون: ' + Number(r.data) + ' ل.س');
+          showBill('رجع النت ✅\nالمبلغ النهائي من الزبون: ' + Number(r.data));
       }
       return true;
     } finally { flushing = false; }
@@ -297,8 +297,8 @@ window.rideHome = async function (sb, driver) {
     // كل معلومة بسطر لحالها (بدل سطر واحد مفصول بـ |)
     var info = add(p, 'div', '', 'rcard');
     add(info, 'div', started ? '🏁 الوجهة: ' + (t.dest_name || '-') : '📍 مكان الزبون: ' + (t.pickup_name || '-')).style.fontWeight = '800';
-    if (!started) add(info, 'div', '💰 الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price + ' ل.س')); // وقت الرحلة الأجرة بلوحة العداد تحت (ومشان زر الإنهاء يضل بالشاشة)
-    if (t.promo_code) add(info, 'div', '🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' ل.س والباقي على التطبيق' : ' (بينحسب آخر الرحلة)'), 'rmut');
+    if (!started) add(info, 'div', '💰 الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price)); // وقت الرحلة الأجرة بلوحة العداد تحت (ومشان زر الإنهاء يضل بالشاشة)
+    if (t.promo_code) add(info, 'div', '🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' والباقي على التطبيق' : ' (بينحسب آخر الرحلة)'), 'rmut');
     if (!started) addExtras(info, t); // وقت الرحلة منخفف الشاشة مشان يبيّن العداد وزر الإنهاء
     if (window.ylChat && t.trip_id) {
       ylChat.watch(t.trip_id);
@@ -317,8 +317,8 @@ window.rideHome = async function (sb, driver) {
       var st0 = t.started_at ? new Date(t.started_at).getTime() : Date.now();
       var paint = function () {
         var k = meterKm(t.trip_id) || +t.meter_km || 0, f = liveFare(est, k);
-        big.textContent = f + ' ل.س';
-        if (est != null) { bar.style.width = Math.min(100, f / (est * 1.2) * 100) + '%'; lim.textContent = 'السعر المتوقع ' + est + ' ل.س · الحد الأعلى ' + Math.round(est * 1.2) + ' ل.س'; }
+        big.textContent = f;
+        if (est != null) { bar.style.width = Math.min(100, f / (est * 1.2) * 100) + '%'; lim.textContent = 'السعر المتوقع ' + est + ' · الحد الأعلى ' + Math.round(est * 1.2); }
         else { bar.parentNode.style.display = 'none'; lim.textContent = 'رحلة بالعداد: ' + k.toFixed(1) + ' كم'; }
         var rk = q('rkm'), rm = q('rmin');
         if (rm) rm.textContent = clock((Date.now() - st0) / 1000);
@@ -368,7 +368,7 @@ window.rideHome = async function (sb, driver) {
           act.shown = est;
           lsSet('cap_q', queue().concat([act])); lsSet('cap_ride', null);
           curTrip = null; waitDone(t.trip_id, null, t.promo_code); shown = 'queued'; queuedPanel();
-          showBill('ما في نت، بس الرحلة انحفظت ✅' + (est != null ? '\nالمبلغ التقريبي من الزبون: ' + est + ' ل.س' : '') + '\nرح تنبعت للسيرفر لحالها لما يرجع النت');
+          showBill('ما في نت، بس الرحلة انحفظت ✅' + (est != null ? '\nالمبلغ التقريبي من الزبون: ' + est : '') + '\nرح تنبعت للسيرفر لحالها لما يرجع النت');
         } else {
           lsSet('cap_q', queue().concat([act]));
           var nt = Object.assign({}, t, { status: step[1] }); lsSet('cap_ride', nt);
@@ -422,7 +422,7 @@ window.rideHome = async function (sb, driver) {
     list.forEach(function (o) { seenOrders[o.id] = 1; });
     if (fresh.length && window.ylAlert) {
       var o = fresh[0];
-      ylAlert({ title: 'طلب جديد 🚕', tag: 'order', body: (o.price == null ? 'بدون وجهة (بالعداد)' : o.price + ' ل.س') + ' · من ' + (o.pickup_name || '-') });
+      ylAlert({ title: 'طلب جديد 🚕', tag: 'order', body: (o.price == null ? 'بدون وجهة (بالعداد)' : o.price) + ' · من ' + (o.pickup_name || '-') });
     }
   }
 
@@ -496,7 +496,7 @@ window.rideHome = async function (sb, driver) {
     list.forEach(function (o) {
       var c = add(p, 'div', '', 'rcard'); c.setAttribute('data-oid', o.id);
       var hd = add(c, 'div', '', 'rrow');
-      add(hd, 'span', o.price == null ? 'بالعداد 🚕' : o.price + ' ل.س', 'rprice');
+      add(hd, 'span', o.price == null ? 'بالعداد 🚕' : o.price, 'rprice');
       if (o.km != null) {
         var dk = add(c, 'div', '🚗 الزبون بعيد عنك ' + distTxt(o.km), 'rdist');
         dk.style.cssText = 'font-weight:800;font-size:16px;color:var(--brand);margin:6px 0 2px';
@@ -712,7 +712,7 @@ window.rideHome = async function (sb, driver) {
     if (far) { anchor = pos; still = 0; }
     else { still += dt; } // ما في أجرة على الوقف
     report();
-    if (meter) box.textContent = '🚕 العداد: ' + km.toFixed(1) + ' كم · ' + fare(km) + ' ل.س';
+    if (meter) box.textContent = '🚕 العداد: ' + km.toFixed(1) + ' كم · ' + fare(km);
   }, 1000);
 })();
 
@@ -728,7 +728,7 @@ function finalBill(price, promo, info) {
   function row(k, v) { if (v == null || v === '') return; var r = document.createElement('div'); r.style.cssText = 'display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line,#2A312D);font-weight:700'; var a = document.createElement('span'); a.textContent = k; a.style.color = 'var(--muted,#9AA49E)'; var b = document.createElement('b'); b.textContent = v; r.append(a, b); c.appendChild(r); }
   var ic = document.createElement('div'); ic.textContent = '✓'; ic.style.cssText = 'width:54px;height:54px;margin:0 auto 8px;border-radius:50%;background:rgba(18,161,80,.18);color:#3DDC84;display:grid;place-items:center;font:800 26px Cairo,sans-serif';
   var l = document.createElement('div'); l.textContent = 'المبلغ المطلوب من الزبون'; l.style.cssText = 'color:var(--muted,#9AA49E);font-weight:600';
-  var n = document.createElement('div'); n.textContent = price + ' ل.س'; n.style.cssText = 'font:800 44px Cairo,sans-serif;margin:2px 0';
+  var n = document.createElement('div'); n.textContent = price; n.style.cssText = 'font:800 44px Cairo,sans-serif;margin:2px 0';
   var k = document.createElement('div'); k.textContent = 'كاش'; k.style.cssText = 'color:var(--muted,#9AA49E);margin-bottom:12px;font-weight:600';
   c.append(ic, l, n, k);
   row('المسافة', info.km != null ? (+info.km).toFixed(1) + ' كم' : null);

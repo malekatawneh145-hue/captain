@@ -10,7 +10,7 @@ function h(tag, text, cls, parent) {
   (parent || body).appendChild(e);
   return e;
 }
-function money(n) { return Math.round(Number(n) || 0).toLocaleString('en') + ' ل.س'; }
+function money(n) { return Math.round(Number(n) || 0).toLocaleString('en'); }
 function when(t) { return new Date(t).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' }); }
 function tag(s, parent) { return h('span', ST[s] || s, 'tag t-' + s, parent); }
 
