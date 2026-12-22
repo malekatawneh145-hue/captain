@@ -239,6 +239,8 @@
             var up = { full_name: $('#cmN').value.trim(), phone: $('#cmP').value.trim(), email: $('#cmE').value.trim() };
             // الاسم والرقم اللي بيشوفهم الزبون والإدارة محفوظين بجدول drivers
             var dv = cap.drv || {}, nmChanged = up.full_name !== (drvName() || ''), phChanged = up.phone !== (dv.phone || '');
+            // الرقم ما بينفحص إلا إذا غيّره (الأرقام القديمة بتضل متل ما هي)
+            if (phChanged) { up.phone = normSyPhone(up.phone); if (!up.phone) return say('رقم الموبايل لازم يكون سوري مثل 0944123456'); phChanged = up.phone !== dv.phone; } else delete up.phone;
             if (cap.drv && (nmChanged || phChanged)) {
               if (cap.is_approved && !(await ylAsk('تغيير الاسم أو الرقم بيرجّع حسابك للمراجعة، وما بتوصلك طلبات لحتى توافق الإدارة. متأكد؟'))) return;
               var parts = up.full_name.split(/\s+/), dp = {};

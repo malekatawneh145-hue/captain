@@ -82,6 +82,7 @@ async function mfaSetup() {
     h('button', 'تأكيد وتفعيل', 'p').onclick = async function () {
       var r = await sb.auth.mfa.challengeAndVerify({ factorId: e.data.id, code: c.value.trim() });
       if (r.error) { m.textContent = 'الرمز غلط، جرّب الرمز الجديد'; return; }
+      var mw = document.getElementById('mfaWarn'); if (mw) mw.remove();
       alert('تفعّل التحقق بخطوتين ✅'); show();
     };
   };
