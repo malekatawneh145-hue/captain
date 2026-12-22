@@ -1,6 +1,7 @@
 // كان سكربت مدمج بـ index.html (انفصل لحتى نشيل unsafe-inline من الـ CSP)
 (function(){
-const RE=/قبول|وصلت للزبون|بدء الرحلة|إنهاء الرحلة/;
+// نمط عربي وإنجليزي لحتى أزرار السحب تطلع بالاثنتين (ما تنزل تحت الشاشة)
+const RE=/قبول|وصلت للزبون|بدء الرحلة|إنهاء الرحلة|Accept trip|At the customer|Start trip|End trip/;
 const all=new Map();
 function make(b){
   const sw=document.createElement('div');
@@ -33,7 +34,8 @@ function sync(){
     if(!sw){sw=make(b);all.set(b,sw);}
     b.classList.add('sw-hide');
     if(b.nextSibling!==sw) b.after(sw);
-    const t='اسحب: '+b.textContent.trim();
+    var isEn=(window.ylLang==='en');
+    const t=(isEn?'Slide: ':'اسحب: ')+b.textContent.trim();
     if(sw.lastChild.textContent!==t) sw.lastChild.textContent=t;
     const d=b.style.display==='none'?'none':'flex';
     if(sw.style.display!==d) sw.style.display=d;
