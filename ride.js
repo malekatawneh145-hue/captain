@@ -551,6 +551,8 @@ window.rideHome = async function (sb, driver) {
     clearInterval(liveH);
     if (window.ylChat) ylChat.stop();
     waitTrip(null);
+    // الطلبات اختفت: سكّت نغمة الطلب
+    if (!list.length && window.ylStopOrderTone) ylStopOrderTone();
     alertNew(list);
     var p = q('rpanel');
     p.innerHTML = '';
@@ -576,6 +578,7 @@ window.rideHome = async function (sb, driver) {
       var btn = add(c, 'button', 'قبول الرحلة', 'big');
       btn.onclick = async function () {
         btn.disabled = true;
+        if (window.ylStopOrderTone) ylStopOrderTone();
         var r = await sb.rpc('accept_order', { p_order_id: o.id });
         ping('orders'); ping('ride');
         if (r.error) {

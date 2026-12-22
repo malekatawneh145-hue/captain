@@ -26,7 +26,9 @@
   window.ylAlert=function(o){
     o=o||{};
     unlock();
-    tone(o.tones||[880,660,880,660,1046],0.18);
+    // طلب جديد: نغمة مخصّصة من اختيار الكابتن (بتكرار لحد 30 ثانية)
+    if(o.tag==='order'&&window.ylPlayOrderTone){ylPlayOrderTone();}
+    else{tone(o.tones||[880,660,880,660,1046],0.18);}
     try{navigator.vibrate&&navigator.vibrate(o.vibrate||[400,150,400,150,600])}catch(e){}
     if(document.hidden){
       flash(o.title||'تنبيه');
