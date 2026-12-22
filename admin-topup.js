@@ -93,8 +93,9 @@
   function home() {
     view('<div class="hd"><h1>شحن بطاقات</h1><button class="g" id="lo" style="width:auto;padding:6px 12px;margin:0">خروج</button></div>'
       + '<div class="tabs">'
-      + '<button data-t="direct" class="' + (state.tab === 'direct' ? 'on' : '') + '">شحن مباشر</button>'
-      + '<button data-t="code" class="' + (state.tab === 'code' ? 'on' : '') + '">كود حوالة</button>'
+      + '<button data-t="direct" class="' + (state.tab === 'direct' ? 'on' : '') + '">شحن</button>'
+      + '<button data-t="code" class="' + (state.tab === 'code' ? 'on' : '') + '">حوالة</button>'
+      + '<button data-t="reverse" class="' + (state.tab === 'reverse' ? 'on' : '') + '">تصحيح</button>'
       + '<button data-t="log" class="' + (state.tab === 'log' ? 'on' : '') + '">السجل</button>'
       + '</div>'
       + '<div id="body"></div>');
@@ -104,6 +105,7 @@
     });
     if (state.tab === 'direct') tabDirect();
     else if (state.tab === 'code') tabCode();
+    else if (state.tab === 'reverse') tabReverse();
     else tabLog();
   }
 
@@ -147,28 +149,33 @@
       + '<button class="g" id="bk">رجوع</button>'
       + '<div class="err" id="msg"></div></div>';
     document.getElementById('bk').onclick = function () { state.selected = null; tabDirect(); };
-    // لو في عملية معلّقة لنفس الكابتن (كـرجوع بعد انقطاع نت): نعيد إرسالها بنفس الـopId
     var pending = getPending('direct-' + c.id);
     if (pending) {
       document.getElementById('amt').value = pending.amount;
       document.getElementById('note').value = pending.note || '';
-      document.getElementById('msg').textContent = '⚠️ في عملية معلّقة من قبل بنفس القيمة. اكبس "تأكيد" لإكمالها (ما بتنشحن مرتين).';
+      document.getElementById('amt').readOnly = true;
+      document.getElementById('note').readOnly = true;
+      document.getElementById('msg').textContent = '⚠️ في عملية معلّقة. المبلغ والملاحظة مقفلين — اكبس "تأكيد" لإكمالها بأمان.';
     }
     document.getElementById('go').onclick = async function () {
       var amt = Math.round(Number(document.getElementById('amt').value) || 0);
       if (amt <= 0 || amt > MAX_AMOUNT) return document.getElementById('msg').textContent = 'المبلغ لازم يكون بين 1 و ' + money(MAX_AMOUNT);
+      var noteV = document.getElementById('note').value.trim() || null;
+      var p = getPending('direct-' + c.id);
+      if (p) {
+        // مقفلة: لازم بنفس القيم الأصلية
+        if (p.amount !== amt || p.note !== noteV) return document.getElementById('msg').textContent = 'ممنوع تغيّر القيم. اكبس "تأكيد" بنفس المبلغ لإكمال العملية المعلّقة.';
+      } else {
+        p = { opId: uuid(), amount: amt, note: noteV };
+        setPending('direct-' + c.id, p);
+      }
       if (!confirm('شحن ' + money(amt) + ' للكابتن ' + c.name + '؟')) return;
       var btn = this; btn.disabled = true; btn.textContent = 'عم يشحن...';
-      var noteV = document.getElementById('note').value.trim() || null;
-      // استخدم opId موجود لو في، أو ولّد واحد جديد واحفظه قبل الإرسال
-      var p = getPending('direct-' + c.id) || { opId: uuid(), amount: amt, note: noteV };
-      if (p.amount !== amt || p.note !== noteV) p = { opId: uuid(), amount: amt, note: noteV };
-      setPending('direct-' + c.id, p);
       var r = await sb.rpc('charge_captain', { p_operation_id: p.opId, p_captain_id: c.id, p_amount: amt, p_note: noteV });
       btn.disabled = false; btn.textContent = 'تأكيد الشحن';
       if (r.error) {
         if (isSettledError(r.error)) clearPending('direct-' + c.id);
-        return document.getElementById('msg').textContent = 'فشل: ' + r.error.message + (isSettledError(r.error) ? '' : ' (رجاءً ما تضغط مرتين — اضغط "تأكيد" من جديد عند استعادة النت)');
+        return document.getElementById('msg').textContent = 'فشل: ' + r.error.message + (isSettledError(r.error) ? '' : ' (اضغط "تأكيد" من جديد عند استعادة النت)');
       }
       clearPending('direct-' + c.id);
       var d = r.data || {};
@@ -197,15 +204,20 @@
     var pendingCode = getPending('code-new');
     if (pendingCode) {
       document.getElementById('amt').value = pendingCode.amount;
-      document.getElementById('msg').textContent = '⚠️ في عملية معلّقة. اضغط "ولّد" لإكمالها (نفس الكود، مش جديد).';
+      document.getElementById('amt').readOnly = true;
+      document.getElementById('msg').textContent = '⚠️ في عملية معلّقة — المبلغ مقفل. اضغط "ولّد" لإكمالها (نفس الكود).';
     }
     document.getElementById('go').onclick = async function () {
       var amt = Math.round(Number(document.getElementById('amt').value) || 0);
       if (amt <= 0 || amt > MAX_AMOUNT) return document.getElementById('msg').textContent = 'المبلغ لازم يكون بين 1 و ' + money(MAX_AMOUNT);
+      var p = getPending('code-new');
+      if (p) {
+        if (p.amount !== amt) return document.getElementById('msg').textContent = 'ممنوع تغيّر المبلغ. اكبس "ولّد" بنفس المبلغ لإكمال المعلّقة.';
+      } else {
+        p = { opId: uuid(), amount: amt };
+        setPending('code-new', p);
+      }
       var btn = this; btn.disabled = true; btn.textContent = 'عم يولّد...';
-      var p = getPending('code-new') || { opId: uuid(), amount: amt };
-      if (p.amount !== amt) p = { opId: uuid(), amount: amt };
-      setPending('code-new', p);
       var r = await sb.rpc('issue_topup_code', { p_operation_id: p.opId, p_amount: amt });
       btn.disabled = false; btn.textContent = 'ولّد الكود';
       if (r.error) {
@@ -214,7 +226,7 @@
       }
       clearPending('code-new');
       var d = r.data || {};
-      var waText = encodeURIComponent('كود حوالة محفظة يلا توصيله: ' + d.code + ' (قيمته ' + money(amt) + ' ل.س جديدة)');
+      var waText = encodeURIComponent('كود حوالة محفظة يلا توصيله:\n\n' + d.code + '\n\nقيمته ' + money(amt) + ' ل.س جديدة.\n\nافتح تطبيق الكابتن ← ☰ ← المحفظة ← "عندك كود من الإدارة؟" ← الصق الكود ← فعّل الكود.\nالكود مرة وحدة بس، صالح 30 يوم.');
       body.innerHTML = '<div class="card"><b class="ok">✅ الكود جاهز</b>'
         + '<div class="code">' + esc(d.code) + '</div>'
         + '<div class="row"><span>القيمة</span><b class="bal">' + money(amt) + '</b></div>'
@@ -233,6 +245,62 @@
       document.getElementById('cmsg').className = r.error ? 'err' : 'err ok';
       document.getElementById('cmsg').textContent = r.error ? ('فشل: ' + r.error.message) : '✅ تم الإلغاء';
       if (!r.error) { document.getElementById('cx').value = ''; document.getElementById('cnote').value = ''; }
+    };
+  }
+
+  // ==================== تبويب: تصحيح (خصم) ====================
+  function tabReverse() {
+    var body = document.getElementById('body');
+    body.innerHTML = '<div class="card"><b>⚠️ خصم تصحيح</b>'
+      + '<p class="mut">يستعمل لتصحيح غلط. بيخصم من محفظة الكابتن بدون رجوع.</p>'
+      + '<label>ابحث عن الكابتن</label><input id="q" placeholder="اسم / رقم / لوحة">'
+      + '<div id="res" style="margin-top:10px"></div>'
+      + '<div id="rvForm" style="display:none"></div></div>';
+    var q = document.getElementById('q'), res = document.getElementById('res'), t = null;
+    q.oninput = function () {
+      clearTimeout(t);
+      t = setTimeout(async function () {
+        if (q.value.trim().length < 2) { res.innerHTML = ''; return; }
+        var r = await sb.rpc('topup_search_captain', { p_q: q.value.trim() });
+        if (r.error) return res.innerHTML = '<p class="err">' + esc(r.error.message) + '</p>';
+        res.innerHTML = (r.data || []).map(function (c) {
+          return '<div class="cap" data-id="' + esc(c.id) + '"><b>' + esc(c.name || '-') + '</b>'
+            + '<div class="mut">' + esc(c.phone || '-') + ' · ' + esc(c.plate || '-') + '</div>'
+            + '<div>الرصيد: <span class="bal">' + money(c.balance) + '</span></div></div>';
+        }).join('') || '<p class="mut">ما في نتائج</p>';
+        Array.prototype.forEach.call(res.querySelectorAll('.cap'), function (el) {
+          el.onclick = function () {
+            var c = (r.data || []).find(function (x) { return x.id === el.dataset.id; });
+            res.innerHTML = ''; q.value = '';
+            document.getElementById('rvForm').style.display = '';
+            document.getElementById('rvForm').innerHTML = '<div class="cap"><b>' + esc(c.name) + '</b><div class="mut">' + esc(c.phone) + ' · ' + esc(c.plate) + '</div><div>الرصيد: <span class="bal">' + money(c.balance) + '</span></div></div>'
+              + '<label>المبلغ المخصوم</label><input id="amt" type="number" inputmode="numeric" min="1" dir="ltr">'
+              + '<label>السبب (إجباري، 3 أحرف على الأقل)</label><input id="reason">'
+              + '<button class="p" id="go" style="background:#ef6a6a;border-color:#ef6a6a">تأكيد الخصم</button>'
+              + '<div class="err" id="msg"></div>';
+            document.getElementById('go').onclick = async function () {
+              var amt = Math.round(Number(document.getElementById('amt').value) || 0);
+              var reason = document.getElementById('reason').value.trim();
+              if (amt <= 0 || amt > MAX_AMOUNT) return document.getElementById('msg').textContent = 'المبلغ لازم يكون بين 1 و ' + money(MAX_AMOUNT);
+              if (reason.length < 3) return document.getElementById('msg').textContent = 'اكتب سبب (3 أحرف على الأقل)';
+              if (!confirm('خصم ' + money(amt) + ' من ' + c.name + '؟')) return;
+              var p = getPending('reverse-' + c.id);
+              if (p && (p.amount !== amt || p.note !== reason)) return document.getElementById('msg').textContent = 'في عملية معلّقة بقيم ثانية. اكبس بنفس المبلغ والسبب.';
+              if (!p) { p = { opId: uuid(), amount: amt, note: reason }; setPending('reverse-' + c.id, p); }
+              this.disabled = true; this.textContent = 'عم يخصم...';
+              var r2 = await sb.rpc('reverse_charge', { p_operation_id: p.opId, p_captain_id: c.id, p_amount: amt, p_note: reason });
+              this.disabled = false; this.textContent = 'تأكيد الخصم';
+              if (r2.error) {
+                if (isSettledError(r2.error)) clearPending('reverse-' + c.id);
+                return document.getElementById('msg').textContent = 'فشل: ' + r2.error.message;
+              }
+              clearPending('reverse-' + c.id);
+              document.getElementById('msg').className = 'err ok';
+              document.getElementById('msg').textContent = '✅ تم الخصم. الرصيد الجديد: ' + money((r2.data || {}).balance || 0);
+            };
+          };
+        });
+      }, 300);
     };
   }
 
