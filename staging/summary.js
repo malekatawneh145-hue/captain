@@ -25,6 +25,8 @@ document.addEventListener('click',e=>{
       clearInterval(w);
       const p=document.getElementById('rpanel');
       if(p&&p.textContent.includes('صار خطأ')) return;
+      // بدون نت: ما نطلع شاشة "الإجمالي -" فوق رسالة ride.js (المبلغ بيوصل لمّا يرجع النت)
+      if(!navigator.onLine || (p&&p.textContent.includes('ما في نت'))) return;
       // فاتورة السيرفر (المبلغ النهائي) بتطلع لحالها، وبعد "استلمت المبلغ" منفتح تقييم الزبون
       const bill=document.getElementById('capBill');
       if(bill){if(window._lastBill!=null)d.fare=window._lastBill;window._afterBill=()=>{if(window.showRate)showRate(d);};}
