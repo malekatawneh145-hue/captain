@@ -478,11 +478,23 @@ var PAGES = {
       if (x.last_topup) h('div', 'آخر شحن: ' + when(x.last_topup), 'mut', c);
       var row = h('div', null, 'row', c); row.style.gap = '8px';
       var amt = h('input', null, null, row); amt.type = 'number'; amt.placeholder = 'المبلغ'; amt.style.flex = '1';
-      h('button', 'اشحن', 'sm ok', row).onclick = async function () {
+      var chargeBtn = h('button', 'اشحن', 'sm ok', row);
+      // مفتاح idempotency ثابت للصف الواحد — لحتى الضغطات المتكررة ما تنعمل مرتين
+      var opId = null;
+      chargeBtn.onclick = async function () {
         var v = Math.round(+amt.value); if (!v) return alert('اكتب المبلغ');
+        if (chargeBtn.disabled) return;
         if (!(await ylAsk((v > 0 ? 'شحن ' : 'خصم ') + money(Math.abs(v)) + (v > 0 ? ' لـ ' : ' من ') + (x.name || 'الكابتن') + '؟'))) return;
-        var u = await sb.rpc('admin_wallet_add', { p_captain: x.captain_id, p_amount: v, p_note: null });
-        if (u.error) return alert(/owner_only/.test(u.error.message) ? 'تعديل المحافظ بس لصاحب التطبيق' : u.error.message); show();
+        if (!opId) opId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2) + '-' + x.captain_id);
+        var origText = chargeBtn.textContent;
+        chargeBtn.disabled = true; chargeBtn.textContent = '…عم يشحن';
+        var u = await sb.rpc('admin_wallet_add', { p_operation_id: opId, p_captain: x.captain_id, p_amount: v, p_note: null });
+        chargeBtn.disabled = false; chargeBtn.textContent = origText;
+        if (u.error) return alert(/owner_only/.test(u.error.message) ? 'تعديل المحافظ بس لصاحب التطبيق' : /operation_mismatch/.test(u.error.message) ? 'في عملية سابقة بنفس رقم العملية بقيم مختلفة' : u.error.message);
+        // بعد النجاح: نستبدل الـopId لحتى الضغطة الجديدة تكون مستقلة
+        opId = null;
+        if (u.data && u.data.duplicate && window.ylToast) ylToast('كانت العملية مسجّلة من قبل — ما انشحن مرتين');
+        show();
       };
     });
     if (!r.data.length) h('p', 'ما في كباتن', 'mut');
