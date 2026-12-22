@@ -10,6 +10,18 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function money(n) { return (Math.round(Number(n) || 0)).toLocaleString('en'); }
   function uuid() { return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, function(c){return (c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)}); }
+
+  // عمليات معلّقة: UUID يتم تثبيته قبل الإرسال، وما ينمسح إلا بردّ صريح من السيرفر
+  // أغلاط الشبكة/الانقطاع لا تمسحه — المرة الجاية بنعيد نفس الـUUID (idempotent)
+  function getPending(k) { try { return JSON.parse(localStorage.getItem('yl-topup-pending-' + k) || 'null'); } catch (e) { return null; } }
+  function setPending(k, v) { localStorage.setItem('yl-topup-pending-' + k, JSON.stringify(v)); }
+  function clearPending(k) { localStorage.removeItem('yl-topup-pending-' + k); }
+  // هل الخطأ "صريح" من السيرفر (DB رفضت) أم "مش قاطع" (شبكة، 502، timeout)؟
+  function isSettledError(e) {
+    if (!e) return false;
+    var m = String(e.message || e || '');
+    return /operation_mismatch|owner_only|bad_amount|captain_not_found|captain_required|code_not_found|code_already_|promo_invalid|operation_id_required/.test(m);
+  }
   function fmtDate(s) { return new Date(s).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' }); }
 
   function view(html) { app.innerHTML = html; }
@@ -68,6 +80,11 @@
     // فحص إنه owner
     var r = await sb.rpc('admin_role');
     if (r.error || r.data !== 'owner') return msgScreen('هذا التطبيق لصاحب التطبيق فقط. حسابك ما مسموح له.', true);
+    // فحص 2FA مفعّل — إذا لا، منبّه شديد (ممنوع من الشغل الحقيقي بدون 2FA)
+    var mfa = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (mfa.data && mfa.data.currentLevel !== 'aal2') {
+      return msgScreen('⚠️ 2FA غير مفعّل على حسابك. فعّله من لوحة الإدارة أول (الأسعار والإعدادات → التحقق بخطوتين) قبل استخدام تطبيق الشحن. الوضع الحالي خطر — أي حساب ومرّة سر لحالهم بيسرقوا الرصيد.', true);
+    }
     home();
   }
 
@@ -128,15 +145,30 @@
       + '<button class="g" id="bk">رجوع</button>'
       + '<div class="err" id="msg"></div></div>';
     document.getElementById('bk').onclick = function () { state.selected = null; tabDirect(); };
+    // لو في عملية معلّقة لنفس الكابتن (كـرجوع بعد انقطاع نت): نعيد إرسالها بنفس الـopId
+    var pending = getPending('direct-' + c.id);
+    if (pending) {
+      document.getElementById('amt').value = pending.amount;
+      document.getElementById('note').value = pending.note || '';
+      document.getElementById('msg').textContent = '⚠️ في عملية معلّقة من قبل بنفس القيمة. اكبس "تأكيد" لإكمالها (ما بتنشحن مرتين).';
+    }
     document.getElementById('go').onclick = async function () {
       var amt = Math.round(Number(document.getElementById('amt').value) || 0);
       if (amt <= 0) return document.getElementById('msg').textContent = 'اكتب مبلغ صحيح';
       if (!confirm('شحن ' + money(amt) + ' للكابتن ' + c.name + '؟')) return;
       var btn = this; btn.disabled = true; btn.textContent = 'عم يشحن...';
-      var opId = uuid();
-      var r = await sb.rpc('charge_captain', { p_operation_id: opId, p_captain_id: c.id, p_amount: amt, p_note: document.getElementById('note').value.trim() || null });
+      var noteV = document.getElementById('note').value.trim() || null;
+      // استخدم opId موجود لو في، أو ولّد واحد جديد واحفظه قبل الإرسال
+      var p = getPending('direct-' + c.id) || { opId: uuid(), amount: amt, note: noteV };
+      if (p.amount !== amt || p.note !== noteV) p = { opId: uuid(), amount: amt, note: noteV };
+      setPending('direct-' + c.id, p);
+      var r = await sb.rpc('charge_captain', { p_operation_id: p.opId, p_captain_id: c.id, p_amount: amt, p_note: noteV });
       btn.disabled = false; btn.textContent = 'تأكيد الشحن';
-      if (r.error) return document.getElementById('msg').textContent = 'فشل: ' + r.error.message;
+      if (r.error) {
+        if (isSettledError(r.error)) clearPending('direct-' + c.id);
+        return document.getElementById('msg').textContent = 'فشل: ' + r.error.message + (isSettledError(r.error) ? '' : ' (رجاءً ما تضغط مرتين — اضغط "تأكيد" من جديد عند استعادة النت)');
+      }
+      clearPending('direct-' + c.id);
       var d = r.data || {};
       body.innerHTML = '<div class="card"><b class="ok">✅ تم الشحن</b>'
         + '<div class="row"><span>الكابتن</span><b>' + esc(c.name) + '</b></div>'
@@ -160,14 +192,25 @@
       + '<label>سبب الإلغاء (اختياري)</label><input id="cnote">'
       + '<button class="p" id="cancel" style="background:#ef6a6a;border-color:#ef6a6a">إلغاء الكود</button>'
       + '<div class="err" id="cmsg"></div></div>';
+    var pendingCode = getPending('code-new');
+    if (pendingCode) {
+      document.getElementById('amt').value = pendingCode.amount;
+      document.getElementById('msg').textContent = '⚠️ في عملية معلّقة. اضغط "ولّد" لإكمالها (نفس الكود، مش جديد).';
+    }
     document.getElementById('go').onclick = async function () {
       var amt = Math.round(Number(document.getElementById('amt').value) || 0);
       if (amt <= 0) return document.getElementById('msg').textContent = 'اكتب مبلغ صحيح';
       var btn = this; btn.disabled = true; btn.textContent = 'عم يولّد...';
-      var opId = uuid();
-      var r = await sb.rpc('issue_topup_code', { p_operation_id: opId, p_amount: amt });
+      var p = getPending('code-new') || { opId: uuid(), amount: amt };
+      if (p.amount !== amt) p = { opId: uuid(), amount: amt };
+      setPending('code-new', p);
+      var r = await sb.rpc('issue_topup_code', { p_operation_id: p.opId, p_amount: amt });
       btn.disabled = false; btn.textContent = 'ولّد الكود';
-      if (r.error) return document.getElementById('msg').textContent = 'فشل: ' + r.error.message;
+      if (r.error) {
+        if (isSettledError(r.error)) clearPending('code-new');
+        return document.getElementById('msg').textContent = 'فشل: ' + r.error.message;
+      }
+      clearPending('code-new');
       var d = r.data || {};
       var waText = encodeURIComponent('كود شحن محفظة يلا توصيله: ' + d.code + ' (قيمته ' + money(amt) + ' ل.س جديدة)');
       body.innerHTML = '<div class="card"><b class="ok">✅ الكود جاهز</b>'
