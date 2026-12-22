@@ -89,12 +89,14 @@
     wallet:'<path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M4 7l12-3v3M16 13h4"/>',
     support:'<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 15c2 2 5 2 7 0"/>',
     flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',
-    bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>'
+    bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>',
+    download:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/>'
   };
   var items = [
     ['profit','الأرباح','profit'], ['trips','الرحلات السابقة','trips'], ['bell','الإشعارات','notifications'],
     ['docs','المستندات','docs'], ['settings','الإعدادات والسيارة','settings'], ['invite','رمز الدعوة','invite'],
-    ['flag','شكوى أو مشكلة','complaint'], ['support','خدمة العملاء','support']
+    ['flag','شكوى أو مشكلة','complaint'], ['support','خدمة العملاء','support'],
+    ['download','نزّل التطبيق الآن','install']
   ];
   var CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
   var userSvg = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0B5D2E" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>';
@@ -509,8 +511,20 @@
       var b = e.target.closest('[data-go]'); if (!b) return;
       var go = b.getAttribute('data-go');
       if (go === 'support') { support(); return; }
+      if (go === 'install') { setOpen(false); if (window.ylInstallClick) ylInstallClick(); return; }
       curGo = go; pages[go]();
     };
+    // تحديث تسمية زر التحديث (نزّل vs حدّث) عند فتح القائمة
+    var _origSetOpen = setOpen;
+    fab.addEventListener('click', function () {
+      setTimeout(function () {
+        try {
+          var lbl = window.ylInstallLabel && window.ylInstallLabel();
+          var el = root.querySelector('[data-go="install"] .lbl, [data-go="install"] b, [data-go="install"] span');
+          if (lbl && el) el.textContent = lbl;
+        } catch (e) {}
+      }, 50);
+    });
     $('.logout').onclick = function () {
       setOpen(false);
       var old = Array.prototype.find.call(document.querySelectorAll('button'), function (b) { return !root.contains(b) && b.textContent.indexOf('تسجيل الخروج') > -1; });
