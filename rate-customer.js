@@ -4,7 +4,9 @@ window.supabase=Object.assign({},lib,{createClient:(...a)=>(window._sb=lib.creat
 let cust={name:'زبون',phone:''};
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');
-  if(!b||!b.textContent.includes('إنهاء الرحلة')) return;
+  if(!b) return;
+  var bt=b.textContent;
+  if(!bt.includes('إنهاء الرحلة')&&!bt.includes('End trip')) return;
   // شاشة الرحلة (#ride) مش جوا #app، فبندوّر بالصفحة كلها
   const a=document.querySelector('#rpanel a[href^="tel:"]');
   const n=document.querySelector('#rpanel b.rh');
