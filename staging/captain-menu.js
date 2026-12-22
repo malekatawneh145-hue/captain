@@ -90,12 +90,14 @@
     support:'<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 15c2 2 5 2 7 0"/>',
     flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',
     bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/>',
-    download:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/>'
+    download:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/>',
+    tone:'<path d="M9 18V6l10-3v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="15" r="3"/>'
   };
   var items = [
     ['profit','الأرباح','profit'], ['trips','الرحلات السابقة','trips'], ['bell','الإشعارات','notifications'],
     ['docs','المستندات','docs'], ['settings','الإعدادات والسيارة','settings'], ['invite','رمز الدعوة','invite'],
     ['flag','شكوى أو مشكلة','complaint'], ['support','خدمة العملاء','support'],
+    ['tone','نغمة الطلب','tone'],
     ['download','نزّل التطبيق الآن','install']
   ];
   var CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -449,6 +451,32 @@
             : '<div class="mut">ما في حركات لسا</div>');
         }
         render();
+      },
+      tone: function () {
+        var cur = (window.ylGetOrderTone && ylGetOrderTone()) || '1';
+        var tones = window.ylOrderTones || { '1': 'نغمة 1', '2': 'نغمة 2', '3': 'نغمة 3' };
+        var html = '<div class="mut" style="margin-bottom:12px">اختار النغمة اللي بدك تسمعها لمّا يوصلك طلب جديد. كبس على النغمة لتجرّبها.</div>';
+        Object.keys(tones).forEach(function (id) {
+          var active = (id === cur);
+          var desc = (window.ylOrderToneDesc && ylOrderToneDesc(id)) || '';
+          html += '<button class="act' + (active ? ' gold' : '') + ' cm-tone" data-id="' + id + '" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:right">'
+            + '<span><b>' + esc(tones[id]) + '</b><br><small class="mut">' + esc(desc) + '</small></span>'
+            + '<span class="mut cm-tag" style="font-size:13px">' + (active ? '✓ محفوظة' : '▶ سمّع') + '</span>'
+            + '</button>';
+        });
+        openPanel('نغمة الطلب', html);
+        Array.prototype.forEach.call(document.querySelectorAll('.cm-tone'), function (btn) {
+          btn.onclick = function () {
+            var id = btn.dataset.id;
+            if (window.ylPreviewOrderTone) ylPreviewOrderTone(id);
+            if (window.ylSetOrderTone) ylSetOrderTone(id);
+            Array.prototype.forEach.call(document.querySelectorAll('.cm-tone'), function (b) {
+              var a = (b.dataset.id === id);
+              b.className = 'act' + (a ? ' gold' : '') + ' cm-tone';
+              var tag = b.querySelector('.cm-tag'); if (tag) tag.textContent = a ? '✓ محفوظة' : '▶ سمّع';
+            });
+          };
+        });
       },
       complaint: function () {
         openPanel('شكوى أو مشكلة',
