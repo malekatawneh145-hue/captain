@@ -479,21 +479,31 @@ var PAGES = {
       var row = h('div', null, 'row', c); row.style.gap = '8px';
       var amt = h('input', null, null, row); amt.type = 'number'; amt.placeholder = 'المبلغ'; amt.style.flex = '1';
       var chargeBtn = h('button', 'اشحن', 'sm ok', row);
-      // مفتاح idempotency ثابت للصف الواحد — لحتى الضغطات المتكررة ما تنعمل مرتين
-      var opId = null;
+      // idempotency مُجهّز: نحفظ opId بـsessionStorage لحتى ما يضيع لو انسكّرت الصفحة
+      // ملاحظة: الدالة الجديدة بالقاعدة ما طُبّقت بعد، فما نرسل p_operation_id لـRPC. بس
+      //         سنفذ كل حماية UI (قفل الزر + sessionStorage) لحتى نكون جاهزين لمّا الـSQL يُطبّق.
+      var opIdKey = 'admin_wallet_op_' + x.captain_id;
+      function opIdFor(amount) {
+        try {
+          var stored = JSON.parse(sessionStorage.getItem(opIdKey) || 'null');
+          if (stored && stored.amount === amount) return stored.id;
+        } catch (e) {}
+        var id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2) + '-' + x.captain_id);
+        try { sessionStorage.setItem(opIdKey, JSON.stringify({ id: id, amount: amount, at: Date.now() })); } catch (e) {}
+        return id;
+      }
+      function clearOpId() { try { sessionStorage.removeItem(opIdKey); } catch (e) {} }
       chargeBtn.onclick = async function () {
         var v = Math.round(+amt.value); if (!v) return alert('اكتب المبلغ');
         if (chargeBtn.disabled) return;
         if (!(await ylAsk((v > 0 ? 'شحن ' : 'خصم ') + money(Math.abs(v)) + (v > 0 ? ' لـ ' : ' من ') + (x.name || 'الكابتن') + '؟'))) return;
-        if (!opId) opId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2) + '-' + x.captain_id);
+        var opId = opIdFor(v); // محفوظ، بس ما نرسله حتى يُطبّق الـSQL
         var origText = chargeBtn.textContent;
         chargeBtn.disabled = true; chargeBtn.textContent = '…عم يشحن';
-        var u = await sb.rpc('admin_wallet_add', { p_operation_id: opId, p_captain: x.captain_id, p_amount: v, p_note: null });
+        var u = await sb.rpc('admin_wallet_add', { p_captain: x.captain_id, p_amount: v, p_note: null });
         chargeBtn.disabled = false; chargeBtn.textContent = origText;
-        if (u.error) return alert(/owner_only/.test(u.error.message) ? 'تعديل المحافظ بس لصاحب التطبيق' : /operation_mismatch/.test(u.error.message) ? 'في عملية سابقة بنفس رقم العملية بقيم مختلفة' : u.error.message);
-        // بعد النجاح: نستبدل الـopId لحتى الضغطة الجديدة تكون مستقلة
-        opId = null;
-        if (u.data && u.data.duplicate && window.ylToast) ylToast('كانت العملية مسجّلة من قبل — ما انشحن مرتين');
+        if (u.error) return alert(/owner_only/.test(u.error.message) ? 'تعديل المحافظ بس لصاحب التطبيق' : u.error.message);
+        clearOpId();
         show();
       };
     });

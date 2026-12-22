@@ -42,12 +42,12 @@ document.addEventListener('click',e=>{
       if(p){const txt=p.textContent;
         if(txt.includes('ما في نت')||txt.includes('انحفظت نهاية الرحلة')||txt.includes('ناطرين يرجع النت')||txt.includes('رح تنبعت لما يرجع النت')) return;
       }
-      // لو ما قدرنا نقرأ مبلغ من النص، لا نظهر "الإجمالي -" (ride.js بيوصل الرسالة الصحيحة)
-      if(d.fare==='-') return;
       // فاتورة السيرفر (المبلغ النهائي) بتطلع لحالها، وبعد "استلمت المبلغ" منفتح تقييم الزبون
+      // فحص capBill أول: التقييم لازم يطلع عادي حتى لو d.fare='-' (المبلغ بيجي من _lastBill)
       const bill=document.getElementById('capBill');
       if(bill){if(window._lastBill!=null)d.fare=window._lastBill;window._afterBill=()=>{if(window.showRate)showRate(d);};}
-      else show(d);
+      // show(d) الفالباك: لا نظهر 'الإجمالي -' فوق رسالة ride.js
+      else if(d.fare!=='-') show(d);
     } else if(++n>40) clearInterval(w);
   },500);
 },true);
