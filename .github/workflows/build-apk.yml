@@ -1,0 +1,104 @@
+name: Build Android APKs
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'test = نسخة تجربة برابط لحالها، latest = للناس'
+        type: choice
+        options: [test, latest]
+        default: test
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      APK_CERT: 4856259282559d7aae9977b8b23977eaa89bbcceae111158f0c184f380982ae8
+    strategy:
+      matrix:
+        app: [captain, admin, topup]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: actions/setup-java@v4
+        with: { distribution: 'temurin', java-version: '21' }
+
+      # نفس التوقيع دايماً، حتى التحديث ينزل فوق القديم. السر APK_SIGN لازم يكون بإعدادات الريبو (docs/apk.md بريبو الزبون)
+      - name: Stable signature
+        env:
+          APK_SIGN: ${{ secrets.APK_SIGN }}
+        run: |
+          if [ -z "$APK_SIGN" ]; then echo "::error::APK_SIGN secret is missing (docs/apk.md)"; exit 1; fi
+          # بسيرفرات GitHub أندرويد بيدوّر على المفتاح بمجلد تاني، فمنحدده
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+          mkdir -p ~/.android
+          printf %s "$APK_SIGN" | tr -d ' \r\n' | base64 -d > ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256: | tr -d ': ' | tr A-F a-f | grep -q "$APK_CERT" || { echo "::error::APK_SIGN is not the right key"; exit 1; }
+
+      - name: Install
+        working-directory: mobile-${{ matrix.app }}
+        run: npm install
+
+      - name: Add Android + sync
+        working-directory: mobile-${{ matrix.app }}
+        run: |
+          npx cap add android || true
+          # إشعارات Firebase: بس إذا الملف موجود. YallaPush بتخلّي push.js يعرف إنه هالنسخة جاهزة (بدونها طلب الرمز بيسكّر التطبيق)
+          UA="YallaApp/${{ github.run_number }}"
+          if [ -f google-services.json ]; then cp google-services.json android/app/; UA="$UA YallaPush"; fi
+          # رقم النسخة: apkupdate.js بيقارنه بـ apk.json
+          UA="$UA" node -e "const f='capacitor.config.json',c=JSON.parse(require('fs').readFileSync(f));c.android.appendUserAgent=process.env.UA;require('fs').writeFileSync(f,JSON.stringify(c))"
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          grep -q "versionCode ${{ github.run_number }}" android/app/build.gradle
+          npx cap sync android
+
+      - name: Icon + name + permissions
+        working-directory: mobile-${{ matrix.app }}
+        run: |
+          cp -r android-overrides/* android/
+          python3 - <<'PY'
+          import re
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p).read()
+          perms=['android.permission.CAMERA','android.permission.RECORD_AUDIO',
+                 'android.permission.ACCESS_FINE_LOCATION','android.permission.ACCESS_COARSE_LOCATION',
+                 'android.permission.READ_EXTERNAL_STORAGE','android.permission.WRITE_EXTERNAL_STORAGE',
+                 'android.permission.READ_MEDIA_IMAGES','android.permission.POST_NOTIFICATIONS',
+                 'android.permission.VIBRATE','android.permission.FOREGROUND_SERVICE']
+          lines=''.join(f'    <uses-permission android:name="{x}"/>\n' for x in perms if x not in s)
+          feats='<uses-feature android:name="android.hardware.camera" android:required="false"/>\n    '
+          s=re.sub(r'(<manifest[^>]*>\s*)',r'\1'+lines+'    '+feats,s,count=1)
+          open(p,'w').write(s)
+          PY
+          NAME="Yalla $(echo ${{ matrix.app }} | sed 's/^./\U&/')"
+          sed -i "s|<string name=\"app_name\">.*</string>|<string name=\"app_name\">$NAME</string>|" android/app/src/main/res/values/strings.xml || true
+          sed -i "s|<string name=\"title_activity_main\">.*</string>|<string name=\"title_activity_main\">$NAME</string>|" android/app/src/main/res/values/strings.xml || true
+
+      - name: Build
+        working-directory: mobile-${{ matrix.app }}/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename
+        run: |
+          mv mobile-${{ matrix.app }}/android/app/build/outputs/apk/debug/app-debug.apk yalla-${{ matrix.app }}.apk
+
+      - name: Check signature
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs yalla-${{ matrix.app }}.apk | tee certs.txt
+          grep -qi "$APK_CERT" certs.txt || { echo "::error::wrong signature, not published"; exit 1; }
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ matrix.app }}-${{ inputs.target }}
+          name: Yalla ${{ matrix.app }} — ${{ inputs.target }}
+          prerelease: ${{ inputs.target == 'test' }}
+          files: yalla-${{ matrix.app }}.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

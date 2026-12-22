@@ -10,7 +10,7 @@ function h(tag, text, cls, parent) {
   (parent || body).appendChild(e);
   return e;
 }
-function money(n) { return Math.round(Number(n) || 0).toLocaleString('en') + ' ل.س'; }
+function money(n) { return Math.round(Number(n) || 0).toLocaleString('en'); }
 function when(t) { return new Date(t).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' }); }
 function tag(s, parent) { return h('span', ST[s] || s, 'tag t-' + s, parent); }
 
@@ -97,7 +97,7 @@ async function start() {
   var out = h('button', 'خروج', 'sm', hd); out.style.width = 'auto';
   out.onclick = async function () { await sb.auth.signOut(); login(); };
   var nav = h('nav', null, null, app);
-  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات'], ['map', 'الخريطة'], ['wallets', 'المحافظ'], ['promos', 'أكواد الخصم'], ['sos', 'الطوارئ'], ['complaints', 'الشكاوي'], ['news', 'الإعلانات'], ['deletions', 'طلبات حذف'], ['audit', 'السجل'], ['mfa', 'الأمان'], ['errors', 'الأخطاء']].forEach(function (t) {
+  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات'], ['map', 'الخريطة'], ['wallets', 'المحافظ'], ['promos', 'أكواد الخصم'], ['push', 'إشعارات الموبايل'], ['sos', 'الطوارئ'], ['complaints', 'الشكاوي'], ['news', 'الإعلانات'], ['deletions', 'طلبات حذف'], ['audit', 'السجل'], ['mfa', 'الأمان'], ['errors', 'الأخطاء']].forEach(function (t) {
     var b = h('button', t[1], t[0] === tab ? 'on' : '', nav); b.dataset.t = t[0];
     b.onclick = function () {
       if (tab === t[0]) return;
@@ -188,7 +188,7 @@ async function purgeFiles(reqId) {
   }
 }
 
-var cache = null;
+var cache = null, pushDraft = null;
 async function overview() {
   var r = await sb.rpc('admin_overview');
   if (r.error) throw r.error;
@@ -418,21 +418,24 @@ var PAGES = {
   wallets: async function () {
     var r = await sb.rpc('admin_wallets');
     if (r.error) throw r.error;
+    var ws = await sb.from('app_config').select('value').eq('key', 'wallet_stop').maybeSingle();
+    var stop = ws.data && ws.data.value !== '' ? +ws.data.value : null;
     body.innerHTML = '';
     h('h3', 'محافظ الكباتن');
-    h('p', 'العمولة بتنخصم لحالها آخر كل رحلة (سالب = الكابتن عليه للتطبيق). فرق كود الخصم بينضاف للكابتن. لما يدفعلك الكابتن سجّل الدفعة هون.', 'mut');
+    h('p', 'الكابتن بيدفعلك وإنت بتشحنله هون، والعمولة بتنخصم من رصيده لحالها آخر كل رحلة.' + (stop == null ? '' : ' لما رصيده يصير ' + money(stop) + ' أو أقل ما بيوصله طلبات.'), 'mut');
     var tot = r.data.reduce(function (a, x) { return a + (+x.balance < 0 ? -x.balance : 0); }, 0);
     h('p', 'المجموع اللي على الكباتن: ' + money(tot));
     r.data.forEach(function (x) {
       var c = h('div', null, 'card'), top = h('div', null, 'row', c);
       h('b', (x.name || 'كابتن') + (x.phone ? ' · ' + x.phone : ''), null, top);
       var bl = h('b', money(x.balance), null, top); bl.style.color = +x.balance < 0 ? '#ff8a8a' : '#3DDC84';
-      if (x.last_topup) h('div', 'آخر دفعة: ' + when(x.last_topup), 'mut', c);
+      if (stop != null && +x.balance <= stop) h('span', 'موقوف: ما بيوصله طلبات', 'tag t-cancelled', c);
+      if (x.last_topup) h('div', 'آخر شحن: ' + when(x.last_topup), 'mut', c);
       var row = h('div', null, 'row', c); row.style.gap = '8px';
       var amt = h('input', null, null, row); amt.type = 'number'; amt.placeholder = 'المبلغ'; amt.style.flex = '1';
-      h('button', 'سجّل دفعة', 'sm ok', row).onclick = async function () {
+      h('button', 'اشحن', 'sm ok', row).onclick = async function () {
         var v = Math.round(+amt.value); if (!v) return alert('اكتب المبلغ');
-        if (!(await ylAsk('تسجيل ' + money(v) + ' لـ ' + (x.name || 'الكابتن') + '؟'))) return;
+        if (!(await ylAsk((v > 0 ? 'شحن ' : 'خصم ') + money(Math.abs(v)) + (v > 0 ? ' لـ ' : ' من ') + (x.name || 'الكابتن') + '؟'))) return;
         var u = await sb.rpc('admin_wallet_add', { p_captain: x.captain_id, p_amount: v, p_note: null });
         if (u.error) return alert(/owner_only/.test(u.error.message) ? 'تعديل المحافظ بس لصاحب التطبيق' : u.error.message); show();
       };
@@ -458,6 +461,69 @@ var PAGES = {
     });
     if (!r.data.length) h('p', 'ما في تغييرات لسا', 'mut');
   },
+  push: async function () {
+    // إشعار خارجي: بيطلع على شاشة الموبايل حتى لو التطبيق مسكّر
+    var r = await sb.from('push_log').select('*').order('at', { ascending: false }).limit(50);
+    if (r.error) throw r.error;
+    var pre = pushDraft || {}; pushDraft = null;
+    body.innerHTML = '';
+    h('h3', 'إشعار جديد');
+    h('p', 'بيطلع على شاشة الموبايل حتى لو التطبيق مسكّر. بيوصل بس للي فعّلوا الإشعارات.', 'mut');
+    var f = h('div', null, 'card');
+    function fld(label, el) { var l = h('label', label, 'f', f); l.htmlFor = el.id; f.appendChild(el); return el; }
+    function mk(t, id) { var e = document.createElement(t); e.id = id; return e; }
+    var aud = fld('لمين', mk('select', 'pAud'));
+    [['all', 'للكل'], ['passenger', 'للزبائن بس'], ['captain', 'للكباتن بس'], ['one', 'لشخص واحد (للتجربة)']].forEach(function (o) { var e = h('option', o[1], null, aud); e.value = o[0]; });
+    var ph = h('input', null, null, f); ph.type = 'tel'; ph.placeholder = 'رقم موبايله المسجّل'; ph.dir = 'ltr'; ph.setAttribute('aria-label', ph.placeholder);
+    var t = fld('العنوان', mk('input', 'pT')); t.maxLength = 80; t.placeholder = 'مثلاً: خصم 20% اليوم';
+    var b = fld('النص', mk('textarea', 'pB')); b.maxLength = 300; b.placeholder = 'مثلاً: استعمل كود EID20 على رحلتك الجاية';
+    b.style.cssText = 'width:100%;min-height:80px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:600 15px Cairo,sans-serif';
+    var pr = fld('كود خصم للزبون (اختياري): لما يكبس الإشعار بينحط الكود لحاله', mk('input', 'pP')); pr.dir = 'ltr'; pr.maxLength = 30; pr.style.textTransform = 'uppercase'; pr.placeholder = 'EID20';
+    var nl = h('label', null, 'f', f); nl.style.cssText = 'display:flex;align-items:center;gap:8px;min-height:44px';
+    var nw = h('input', null, null, nl); nw.type = 'checkbox'; nw.style.cssText = 'width:20px;height:20px;margin:0'; h('span', 'كمان اعرضه إعلان جوّا التطبيق', null, nl);
+    var cnt = h('p', '', 'mut', f), go = h('button', 'ابعت الإشعار', 'p', f), n = null, seq = 0;
+    aud.value = pre.aud || 'all'; t.value = pre.title || ''; b.value = pre.body || ''; pr.value = pre.promo || '';
+    async function count() {
+      var my = ++seq, one = aud.value === 'one'; n = null;
+      ph.style.display = one ? '' : 'none'; nl.style.display = one ? 'none' : 'flex';
+      if (one && ph.value.replace(/\D/g, '').length < 9) { cnt.textContent = 'اكتب رقم الموبايل'; return; }
+      var c = await sb.rpc('admin_push_count', { p_audience: aud.value, p_phone: one ? ph.value : null });
+      if (my !== seq) return;
+      if (c.error) { cnt.textContent = 'ما قدرنا نعدّ: ' + c.error.message; return; }
+      n = c.data.people;
+      cnt.textContent = n ? 'رح يوصل لـ ' + n + (n === 1 ? ' شخص' : ' أشخاص') : one ? 'هالرقم ما فعّل الإشعارات لسا' : 'ما في حدا فعّل الإشعارات لسا';
+    }
+    aud.onchange = count; ph.oninput = count; count();
+    go.onclick = async function () {
+      if (!t.value.trim()) return alert('اكتب عنوان');
+      if (!n) return alert(cnt.textContent || 'استنى لحظة');
+      go.disabled = true;
+      try {
+        if (!(await ylAsk('نبعت "' + t.value.trim() + '" لـ ' + n + (n === 1 ? ' شخص' : ' أشخاص') + '؟ ما فيك ترجّعه بعد ما ينبعت.'))) return;
+        var x = await sb.functions.invoke('push', { body: { audience: aud.value, phone: aud.value === 'one' ? ph.value : null, title: t.value, body: b.value, promo: pr.value || null } });
+        if (x.error) {
+          var m = ''; try { m = (await x.error.context.json()).error || ''; } catch (e) {}
+          return alert(/duplicate/.test(m) ? 'هالإشعار انبعت قبل شوي' : /bad_promo/.test(m) ? 'كود الخصم مش موجود أو موقوف' : /not_admin/.test(m) ? 'لازم تكون داخل كأدمن بالتحقق بخطوتين' : 'ما انبعت. جرّب كمان مرة' + (m ? ' (' + m + ')' : ''));
+        }
+        var note = '';
+        if (nw.checked && aud.value !== 'one') {
+          var u = await sb.from('announcements').insert({ audience: aud.value, title: t.value.trim(), body: b.value.trim() || null });
+          if (u.error) note = '، بس الإعلان جوّا التطبيق ما انحفظ: ' + u.error.message;
+        }
+        alert('انبعت لـ ' + x.data.sent + ' موبايل' + (x.data.failed ? '، وما وصل لـ ' + x.data.failed : '') + note);
+        show();
+      } finally { go.disabled = false; }
+    };
+    h('h3', 'اللي انبعت');
+    if (!r.data.length) h('p', 'ما في إشعارات لسا', 'mut');
+    r.data.forEach(function (x) {
+      var c = h('div', null, 'card');
+      h('b', x.title, null, c);
+      if (x.body) h('div', x.body, null, c);
+      h('div', ({ all: 'للكل', passenger: 'للزبائن', captain: 'للكباتن', one: 'لرقم ' + x.phone })[x.audience] + (x.promo ? ' · كود ' + x.promo : '') + ' · ' + when(x.at) + ' · ' +
+        (x.sent == null ? 'ما اكتمل الإرسال' : 'انبعت لـ ' + x.sent + (x.failed ? '، فشل ' + x.failed : '')), 'mut', c);
+    });
+  },
   promos: async function () {
     // أكواد الخصم: الإنشاء والتعديل والإيقاف بس هون (التطبيقين فيهم خانة لإدخال الكود بس)
     var r = await sb.rpc('admin_promo_list');
@@ -471,7 +537,7 @@ var PAGES = {
     var tg = fld('لمين', document.createElement('select'));
     [['customer', 'للزبون'], ['captain', 'للكابتن']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; tg.appendChild(op); });
     var kd = fld('نوع الخصم', document.createElement('select'));
-    [['percent', 'نسبة %'], ['amount', 'مبلغ ثابت (ل.س)']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; kd.appendChild(op); });
+    [['percent', 'نسبة %'], ['amount', 'مبلغ ثابت']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; kd.appendChild(op); });
     var val = fld('القيمة', document.createElement('input')); val.type = 'number'; val.min = '1'; val.inputMode = 'numeric';
     var mx = fld('أقصى خصم بالليرة (اختياري، للنسبة)', document.createElement('input')); mx.type = 'number'; mx.min = '0';
     var mu = fld('عدد الاستعمالات الكلي (اختياري)', document.createElement('input')); mu.type = 'number'; mu.min = '1';
@@ -514,6 +580,14 @@ var PAGES = {
         code.value = p.code; tg.value = p.target; kd.value = p.percent ? 'percent' : 'amount'; val.value = p.percent || p.amount || '';
         mx.value = p.max_discount || ''; mu.value = p.max_uses || ''; pp.value = p.per_customer || 1; ex.value = p.expires_at ? String(p.expires_at).slice(0, 10) : ''; nt.value = p.note || '';
         sync(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      // بيفتح صفحة الإشعارات والنص جاهز للتعديل
+      if (p.active) h('button', '🔔 ابعته للناس', 'sm', row).onclick = function () {
+        var cap = p.target === 'captain', bal = p.target === 'customer_balance';
+        pushDraft = { aud: cap ? 'captain' : 'passenger', promo: cap || bal ? '' : p.code,
+          title: cap || bal ? 'رصيد هدية ' + money(p.amount) + ' 🎁' : 'خصم ' + (p.percent ? p.percent + '%' : money(p.amount)) + ' على رحلتك 🎁',
+          body: 'استعمل الكود ' + p.code + (p.expires_at ? ' قبل ' + fmtDay(p.expires_at) : '') };
+        app.querySelector('nav button[data-t=push]').click();
       };
     });
   },
@@ -582,14 +656,16 @@ var PAGES = {
     body.innerHTML = '';
     h('h3', 'أسعار الرحلة');
     var F = {};
-    [['opening_fee', 'فتحة العداد (ل.س)'], ['min_fare', 'أقل أجرة (ل.س)'], ['free_km', 'كيلومترات مشمولة بالفتحة'], ['per_km', 'سعر الكيلو بعدها (ل.س)']].forEach(function (x) {
+    [['opening_fee', 'فتحة العداد'], ['min_fare', 'أقل أجرة'], ['free_km', 'كيلومترات مشمولة بالفتحة'], ['per_km', 'سعر الكيلو بعدها'],
+     ['wait_free_minutes', 'دقايق الوقت المجانية (ما بتنحسب)'], ['wait_per_minute', 'سعر الدقيقة بعد الدقايق المجانية']].forEach(function (x) {
       h('label', x[1], 'f'); var i = h('input'); i.type = 'number'; i.min = 0; i.step = 'any'; i.value = fs[x[0]] != null ? fs[x[0]] : ''; F[x[0]] = i;
     });
     var ex = h('p', '', 'mut');
     function example() {
-      var km = 5, v = function (k) { return Number(F[k].value) || 0; };
-      var p = Math.max(v('min_fare'), v('opening_fee') + Math.max(0, km - v('free_km')) * v('per_km'));
-      ex.textContent = 'مثال: رحلة 5 كم = ' + money(p) + ' (ما في أجرة على الوقت)';
+      var km = 5, mins = 20, v = function (k) { return Number(F[k].value) || 0; };
+      var base = Math.max(v('min_fare'), v('opening_fee') + Math.max(0, km - v('free_km')) * v('per_km'));
+      var wait = Math.max(0, mins - v('wait_free_minutes')) * v('wait_per_minute');
+      ex.textContent = 'مثال: رحلة 5 كم خلال 20 دقيقة = ' + money(base + wait) + (wait ? ' (منها ' + money(wait) + ' أجرة وقت)' : ' (ما في أجرة على الوقت)');
     }
     Object.keys(F).forEach(function (k) { F[k].oninput = example; }); example();
     h('h3', 'العمولة والدعم');
@@ -597,9 +673,9 @@ var PAGES = {
     var pct = h('input'); pct.type = 'number'; pct.min = 0; pct.max = 50; pct.value = c.commission_percent || 0;
     h('label', 'رقم خدمة العملاء (واتساب)', 'f');
     var ph = h('input'); ph.type = 'tel'; ph.dir = 'ltr'; ph.value = c.support_phone || '';
-    h('label', 'أقصى مبلغ بيقدر يكون على الكابتن (ل.س) — إذا تعدّاه ما بيستلم طلبات لحد ما يدفع. فاضي = بدون حد', 'f');
+    h('label', 'وقّف الطلبات عن الكابتن لما رصيده يصير هالمبلغ أو أقل، لحد ما يشحن. فاضي = ما منوقّف حدا', 'f');
     var wl = h('input'); wl.type = 'number'; wl.min = 0; wl.dir = 'ltr';
-    wl.value = c.wallet_min && Number(c.wallet_min) < 0 ? -Number(c.wallet_min) : '';
+    wl.value = c.wallet_stop || '';
     var msg = h('div', '', null); msg.id = 'msg';
     var save = h('button', 'حفظ', 'p');
     save.onclick = async function () {
@@ -608,12 +684,12 @@ var PAGES = {
       var n = function (k) { return Number(F[k].value); };
       var r = await sb.rpc('admin_set_settings', {
         p_opening_fee: Math.round(n('opening_fee')), p_min_fare: Math.round(n('min_fare')), p_free_km: n('free_km'), p_per_km: Math.round(n('per_km')),
-        p_wait_free_minutes: 0, p_wait_per_minute: 0, // ما في أجرة على الوقت
+        p_wait_free_minutes: n('wait_free_minutes'), p_wait_per_minute: Math.round(n('wait_per_minute')),
         p_commission_percent: Number(pct.value) || 0, p_support_phone: ph.value.trim()
       });
       if (!r.error) r = await sb.rpc('admin_set_wallet_limit', { p_max_debt: wl.value.trim() === '' ? null : Math.max(0, Number(wl.value) || 0) });
       save.disabled = false;
-      msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅';
+      msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅' + (!ph.value.trim() && c.support_phone ? ' (رقم خدمة العملاء ما انمسح، ضلّ ' + c.support_phone + '. لتغيّره اكتب الجديد)' : '');
     };
   }
 };

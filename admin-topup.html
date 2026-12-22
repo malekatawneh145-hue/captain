@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lwlnavdeagdosnmbjiyr.supabase.co; connect-src 'self' https://lwlnavdeagdosnmbjiyr.supabase.co wss://lwlnavdeagdosnmbjiyr.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'">
+<title>يلا توصيله · شحن بطاقات</title>
+<link rel="stylesheet" href="vendor/cairo.css">
+<link rel="icon" href="admin-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0b0f0d;color:#eef2ee;font-family:Cairo,sans-serif;direction:rtl;min-height:100vh}
+#app{max-width:520px;margin:0 auto;padding:16px calc(16px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.hd{display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px}
+.hd h1{font:800 20px Cairo,sans-serif;margin:0;color:#3DDC84}
+.hd .sub{font:600 12px Cairo,sans-serif;color:#8ea}
+.tabs{display:flex;gap:6px;margin-bottom:12px;background:#14201a;border-radius:14px;padding:4px}
+.tabs button{flex:1;padding:10px;border:0;background:transparent;color:#eef2ee;font:700 14px Cairo,sans-serif;border-radius:10px}
+.tabs button.on{background:#12A150;color:#fff}
+.card{background:#14201a;border:1px solid #1e2f26;border-radius:16px;padding:14px;margin-bottom:12px}
+.card b{display:block;margin-bottom:8px;font:800 15px Cairo,sans-serif}
+label{display:block;font:600 13px Cairo,sans-serif;color:#9ca9a4;margin:8px 0 4px}
+input,button{width:100%;padding:12px;border-radius:10px;border:1px solid #223027;background:#0e1612;color:#eef2ee;font:600 15px Cairo,sans-serif;outline:0}
+input:focus{border-color:#3DDC84}
+input[dir=ltr]{text-align:left}
+button.p{background:#12A150;border-color:#12A150;color:#fff;font-weight:800;margin-top:12px}
+button.p:disabled{opacity:.5}
+button.g{background:transparent;border-color:#223027;color:#9ca9a4;padding:8px;margin-top:6px}
+.err{color:#ef6a6a;font:600 13px Cairo,sans-serif;margin-top:8px;min-height:18px}
+.ok{color:#3DDC84}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #1e2f26;font:600 14px Cairo,sans-serif}
+.row:last-child{border:0}
+.mut{color:#9ca9a4;font-size:12px}
+.pill{display:inline-block;background:#12A15020;color:#3DDC84;padding:2px 10px;border-radius:999px;font:700 12px Cairo,sans-serif}
+.pill.r{background:#ef6a6a20;color:#ef6a6a}
+.code{font:800 22px 'Courier New',monospace;background:#0e1612;border:2px dashed #3DDC84;padding:14px;text-align:center;letter-spacing:2px;border-radius:12px;margin:10px 0;color:#3DDC84;direction:ltr;word-break:break-all}
+.sum{font:800 18px Cairo,sans-serif;color:#3DDC84}
+.cap{background:#0e1612;border:1px solid #1e2f26;border-radius:12px;padding:12px;margin-bottom:8px}
+.cap b{display:block;margin-bottom:4px}
+.bal{color:#3DDC84;font-weight:800}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="vendor/supabase.js"></script>
+<script src="errlog.js?v=12" data-app="topup"></script>
+<script src="admin-topup.js?v=5"></script>
+</body>
+</html>
