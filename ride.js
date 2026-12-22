@@ -16,13 +16,13 @@ window.rideHome = async function (sb, driver) {
     // ألوان فاتحة متل تطبيق الزبون، والخريطة لآخر الشاشة
     '#ride{--bg:#F4F7F5;--card:#fff;--card2:#F4F7F5;--line:#E1E9E4;--ink:#1A2B21;--muted:#5B6B62;--brand:#0B5D2E;--gold:#0B5D2E;--ok:#12A150}' +
     '#ride{position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-family:Cairo,sans-serif}' +
-    '#rtop{position:absolute;top:0;left:0;right:0;z-index:600;display:flex;justify-content:flex-end;padding:calc(8px + env(safe-area-inset-top)) 72px 0 12px;pointer-events:none}#rtop>*{pointer-events:auto}#ride #rname{display:none}' +
-    '#rtop b{font-size:17px}' +
+    '#rtop{display:none}' +
     '#rmap{flex:1;min-height:0;background:#EEF1EF}' +
-    '#rpanel{padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:58%;overflow:auto;position:relative;z-index:601;margin-top:-22px;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 20px rgba(16,40,26,.12)}' +
+    '#ride.trip #rfoot{display:none}#ride.trip #rpanel{padding-bottom:calc(16px + env(safe-area-inset-bottom))}#rpanel{padding:16px 16px 14px;max-height:58%;overflow:auto;position:relative;z-index:601;margin-top:-22px;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 20px rgba(16,40,26,.12)}' +
     '#ride button,#ride a.b{width:auto;margin:0;border:0;border-radius:14px;padding:10px 14px;background:var(--card2);color:var(--ink);font:700 15px Cairo,sans-serif;text-decoration:none;display:inline-flex;align-items:center;gap:6px}' +
-    '#ride #ronline{border-radius:999px;padding:0 16px;min-height:44px;background:#fff;color:#1A2B21;box-shadow:0 2px 10px rgba(16,40,26,.18);gap:8px}' +
-    '#ronline i{width:10px;height:10px;border-radius:50%;background:#98A39D}#ronline.on i{background:#12A150;box-shadow:0 0 0 4px rgba(18,161,80,.18)}#ride #ronline.bad{color:#B54708}#ronline.bad i{background:#B54708}' +
+    // زر الاتصال تحت، قريب من الإبهام. وقت الرحلة بيختفي
+    '#rfoot{position:relative;z-index:601;background:var(--card);padding:0 16px calc(16px + env(safe-area-inset-bottom))}#ride #ronline{width:100%;min-height:54px;justify-content:center;border-radius:16px;font-size:17px;font-weight:800;background:#0B5D2E;color:#fff}' +
+    '#ride #ronline.on{background:#fff;color:#1A2B21;border:1.5px solid var(--line)}#ride #ronline.bad{background:#FFF3E8;color:#B54708;border:1.5px solid #F3C9A5}' +
     // أزرار الخريطة: نطاق الاستقبال وأماكن الطلبات بصف واحد، وزر موقعي عالطرف التاني
     '#rtools{position:absolute;left:12px;right:12px;bottom:34px;z-index:500;display:flex;gap:8px;align-items:center;direction:rtl}' +
     '#ride #rtools button{min-height:44px;padding:0 14px;border-radius:999px;background:#fff;color:#1A2B21;font-size:14px;box-shadow:0 2px 10px rgba(16,40,26,.18)}#rtools svg{width:18px;height:18px;flex:none;stroke:#0B5D2E;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
@@ -31,7 +31,6 @@ window.rideHome = async function (sb, driver) {
     '.carIc>div{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(11,93,46,.13)}.carIc svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));transition:transform .4s}' +
     '.rwait{display:flex;align-items:center;gap:14px}.rwait>span{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(18,161,80,.12);display:grid;place-items:center}.rwait>span:before{content:"";width:12px;height:12px;border-radius:50%;background:#12A150;animation:rpulse 1.8s ease-out infinite}' +
     '.rwait.off>span{background:#EDF0EE}.rwait.off>span:before{background:#98A39D;animation:none}@keyframes rpulse{0%{box-shadow:0 0 0 0 rgba(18,161,80,.45)}100%{box-shadow:0 0 0 16px rgba(18,161,80,0)}}@media (prefers-reduced-motion:reduce){.rwait>span:before{animation:none}}' +
-    '#ride #rout{display:none}' +
     '#ride button.big{width:100%;justify-content:center;background:var(--brand);color:#fff;padding:18px;margin-top:12px;font-size:18px}' +
     '.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}' +
     '.rh{font-size:18px;margin-bottom:4px}' +
@@ -50,8 +49,8 @@ window.rideHome = async function (sb, driver) {
     '.rpt.a i{background:var(--ok)}.rpt.b i{background:var(--brand)}' +
     '#ride a.wa{background:#1FA855;color:#fff}' +
     '</style>' +
-    '<div id="rtop"><b id="rname"></b><button id="ronline"></button><button id="rout">تسجيل الخروج</button></div>' +
-    '<div id="rmap"></div><div id="rpanel">جاري التحميل...</div>';
+    '<div id="rtop"><b id="rname"></b><button id="rout">تسجيل الخروج</button></div>' +
+    '<div id="rmap"></div><div id="rpanel">جاري التحميل...</div><div id="rfoot"><button type="button" id="ronline"></button></div>';
   document.body.appendChild(root);
   var q = function (id) { return document.getElementById(id); };
   q('rname').textContent = 'أهلاً ' + (driver.first_name || driver.name || '') + ' 🚕';
@@ -117,8 +116,7 @@ window.rideHome = async function (sb, driver) {
   }
   function paintOnline() {
     var b = q('ronline'), bad = online && srvOn === false;
-    b.className = !online ? '' : bad ? 'bad' : 'on'; b.textContent = '';
-    add(b, 'i'); add(b, 'span', !online ? 'غير متصل' : bad ? 'مش واصل، اكبس لتعيد' : 'متصل');
+    b.className = !online ? '' : bad ? 'bad' : 'on'; b.textContent = !online ? 'ابدأ استقبال الطلبات' : bad ? 'مش واصل، اكبس لتعيد' : 'وقّف استقبال الطلبات';
   }
   paintOnline();
   goOnline();
@@ -266,7 +264,7 @@ window.rideHome = async function (sb, driver) {
     if (routed !== key) return;
     if (line) map.removeLayer(line);
     line = L.polyline(pts, { color: '#12A150', weight: 5 }).addTo(map);
-    map.fitBounds(line.getBounds(), { padding: [30, 30] });
+    map.fitBounds(line.getBounds(), { paddingTopLeft: [30, 64], paddingBottomRight: [30, 40], maxZoom: 17 });
     if (q('rkm')) q('rkm').textContent = km.toFixed(1) + ' كم';
     if (q('rmin')) q('rmin').textContent = min === null ? '-' : (window.fmtMin ? fmtMin(min, min >= 60) : min + ' دقيقة');
   }
@@ -308,28 +306,28 @@ window.rideHome = async function (sb, driver) {
     var p = q('rpanel');
     p.innerHTML = ''; p._meter = null;
     var top = add(p, 'div', '', 'rrow');
-    add(top, 'b', '👤 ' + (t.name || 'زبون'), 'rh');
+    add(top, 'b', (t.name || 'زبون'), 'rh');
     var links = add(top, 'div', '', 'rrow');
     var phone = String(t.phone || '').replace(/\D/g, '');
     if (phone) {
-      [['💬 واتساب', 'https://wa.me/' + phone.replace(/^00/, '').replace(/^0/, '963')],
-       ['📞 اتصال', 'tel:' + phone]].forEach(function (x) {
+      [['واتساب', 'https://wa.me/' + phone.replace(/^00/, '').replace(/^0/, '963')],
+       ['اتصال', 'tel:' + phone]].forEach(function (x) {
         var a = add(links, 'a', x[0], 'b');
         a.href = x[1];
-        if (x[0] === '💬 واتساب') { a.target = '_blank'; a.classList.add('wa'); }
+        if (x[0] === 'واتساب') { a.target = '_blank'; a.classList.add('wa'); }
       });
     }
     var started = t.status === 'started';
     waitTrip(started ? t.trip_id : null, t.price == null, t.meter_km);
     // كل معلومة بسطر لحالها (بدل سطر واحد مفصول بـ |)
     var info = add(p, 'div', '', 'rcard');
-    add(info, 'div', started ? '🏁 الوجهة: ' + (t.dest_name || '-') : '📍 مكان الزبون: ' + (t.pickup_name || '-')).style.fontWeight = '800';
-    if (!started) add(info, 'div', '💰 الأجرة: ' + (t.price == null ? 'بالعداد 🚕' : t.price)); // وقت الرحلة الأجرة بلوحة العداد تحت (ومشان زر الإنهاء يضل بالشاشة)
-    if (t.promo_code) add(info, 'div', '🎟️ الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' والباقي على التطبيق' : ' (بينحسب آخر الرحلة)'), 'rmut');
+    add(info, 'div', started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')).style.fontWeight = '800';
+    if (!started) add(info, 'div', 'الأجرة: ' + (t.price == null ? 'بالعداد' : t.price)); // وقت الرحلة الأجرة بلوحة العداد تحت (ومشان زر الإنهاء يضل بالشاشة)
+    if (t.promo_code) add(info, 'div', 'الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' والباقي على التطبيق' : ' (بينحسب آخر الرحلة)'), 'rmut');
     if (!started) addExtras(info, t); // وقت الرحلة منخفف الشاشة مشان يبيّن العداد وزر الإنهاء
     if (window.ylChat && t.trip_id) {
       ylChat.watch(t.trip_id);
-      var cb = ylChat.button('💬 رسالة'); cb.className += ' b'; links.insertBefore(cb, links.firstChild);
+      var cb = ylChat.button('رسالة'); cb.className += ' b'; links.insertBefore(cb, links.firstChild);
       cb.onclick = function () { ylChat.open('رسائل مع ' + (t.name || 'الزبون')); };
       ylChat.badge();
     }
@@ -365,7 +363,7 @@ window.rideHome = async function (sb, driver) {
     var lat = started ? t.dest_lat : t.pickup_lat, lng = started ? t.dest_lng : t.pickup_lng;
     clearRoute();
     if (lat != null && lng != null) {
-      var nav = add(started ? p : boxes, 'a', '🧭 ملاحة', 'b');
+      var nav = add(started ? p : boxes, 'a', 'ملاحة', 'b');
       if (started) nav.style.cssText = 'display:flex;justify-content:center;margin-top:10px';
       nav.href = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
       nav.target = '_blank';
@@ -507,7 +505,7 @@ window.rideHome = async function (sb, driver) {
     p.innerHTML = '';
     clearRoute();
     if (list.length || !me) add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : window.capGpsErr === 1 ? 'ما رح توصلك طلبات هلأ' : 'بانتظار طلبات قريبة', 'rh');
-    else state(p, 'بانتظار طلبات قريبة', 'خلّي التطبيق مفتوح، رح يرن أول ما يجيك طلب.');
+    else state(p, 'إنت متصل', 'بانتظار طلبات قريبة، ورح يرن أول ما يجيك طلب.');
     if (!me) {
       // بدون موقع ما بيوصل الكابتن ولا طلب (الطلبات بتروح للأقرب): تنبيه واضح وزر محاولة
       var gc = add(p, 'div', '', 'rcard');
@@ -595,7 +593,6 @@ window.rideHome = async function (sb, driver) {
           waitTrip(null); clearRoute();
           var p = q('rpanel'); p.innerHTML = '';
           state(p, 'إنت غير متصل', 'ما بتوصلك طلبات لحد ما تتصل.', 1);
-          var go = add(p, 'button', 'ابدأ استقبال الطلبات', 'big'); go.type = 'button'; go.style.cssText = 'padding:14px;margin-top:14px'; go.onclick = function () { q('ronline').click(); };
         };
       } else if (!data) {
         var o = await withTimeout(sb.rpc('available_orders', { p_lat: me ? me[0] : null, p_lng: me ? me[1] : null }), 15000);
@@ -636,7 +633,7 @@ window.rideHome = async function (sb, driver) {
     } finally {
       busy = false;
       // وقت الرحلة زر "أماكن الطلبات" بيختفي (كان يغطي على السيارة والطريق)
-      tools.style.display = curTrip ? 'none' : '';
+      tools.style.display = curTrip ? 'none' : ''; if ((root.className === 'trip') !== !!curTrip) { root.className = curTrip ? 'trip' : ''; if (map) map.invalidateSize(); }
       if (curTrip && heat) { map.removeLayer(heat); heat = null; heatBtn.className = ''; }
     }
   }
