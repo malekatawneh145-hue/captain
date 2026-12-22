@@ -1,5 +1,7 @@
 // تطبيق شحن البطاقات: owner-only + 2FA. جميع العمليات بـUUID idempotency.
 (function () {
+  // ⭐ حد أقصى للعملية (قابل للتعديل من هون — تغيّره وخلاص)
+  var MAX_AMOUNT = 50000;
   var SB_URL = 'https://lwlnavdeagdosnmbjiyr.supabase.co';
   var SB_KEY = 'sb_publishable_ypeV9zEHKCUhDEq2_EmLqA_qVZxtlRY';
   var sb = supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: 'yl-topup-auth' } });
@@ -92,7 +94,7 @@
     view('<div class="hd"><h1>شحن بطاقات</h1><button class="g" id="lo" style="width:auto;padding:6px 12px;margin:0">خروج</button></div>'
       + '<div class="tabs">'
       + '<button data-t="direct" class="' + (state.tab === 'direct' ? 'on' : '') + '">شحن مباشر</button>'
-      + '<button data-t="code" class="' + (state.tab === 'code' ? 'on' : '') + '">كود شحن</button>'
+      + '<button data-t="code" class="' + (state.tab === 'code' ? 'on' : '') + '">كود حوالة</button>'
       + '<button data-t="log" class="' + (state.tab === 'log' ? 'on' : '') + '">السجل</button>'
       + '</div>'
       + '<div id="body"></div>');
@@ -154,7 +156,7 @@
     }
     document.getElementById('go').onclick = async function () {
       var amt = Math.round(Number(document.getElementById('amt').value) || 0);
-      if (amt <= 0) return document.getElementById('msg').textContent = 'اكتب مبلغ صحيح';
+      if (amt <= 0 || amt > MAX_AMOUNT) return document.getElementById('msg').textContent = 'المبلغ لازم يكون بين 1 و ' + money(MAX_AMOUNT);
       if (!confirm('شحن ' + money(amt) + ' للكابتن ' + c.name + '؟')) return;
       var btn = this; btn.disabled = true; btn.textContent = 'عم يشحن...';
       var noteV = document.getElementById('note').value.trim() || null;
@@ -183,9 +185,9 @@
   // ==================== تبويب: كود شحن ====================
   function tabCode() {
     var body = document.getElementById('body');
-    body.innerHTML = '<div class="card"><b>إصدار كود شحن</b>'
+    body.innerHTML = '<div class="card"><b>إصدار كود حوالة</b>'
       + '<label>المبلغ (ل.س جديدة)</label><input id="amt" type="number" inputmode="numeric" min="1" dir="ltr">'
-      + '<button class="p" id="go">ولّد الكود</button>'
+      + '<button class="p" id="go">ولّد كود الحوالة</button>'
       + '<div class="err" id="msg"></div></div>'
       + '<div class="card"><b>إلغاء كود</b>'
       + '<label>الكود</label><input id="cx" dir="ltr" style="text-transform:uppercase">'
@@ -199,7 +201,7 @@
     }
     document.getElementById('go').onclick = async function () {
       var amt = Math.round(Number(document.getElementById('amt').value) || 0);
-      if (amt <= 0) return document.getElementById('msg').textContent = 'اكتب مبلغ صحيح';
+      if (amt <= 0 || amt > MAX_AMOUNT) return document.getElementById('msg').textContent = 'المبلغ لازم يكون بين 1 و ' + money(MAX_AMOUNT);
       var btn = this; btn.disabled = true; btn.textContent = 'عم يولّد...';
       var p = getPending('code-new') || { opId: uuid(), amount: amt };
       if (p.amount !== amt) p = { opId: uuid(), amount: amt };
@@ -212,7 +214,7 @@
       }
       clearPending('code-new');
       var d = r.data || {};
-      var waText = encodeURIComponent('كود شحن محفظة يلا توصيله: ' + d.code + ' (قيمته ' + money(amt) + ' ل.س جديدة)');
+      var waText = encodeURIComponent('كود حوالة محفظة يلا توصيله: ' + d.code + ' (قيمته ' + money(amt) + ' ل.س جديدة)');
       body.innerHTML = '<div class="card"><b class="ok">✅ الكود جاهز</b>'
         + '<div class="code">' + esc(d.code) + '</div>'
         + '<div class="row"><span>القيمة</span><b class="bal">' + money(amt) + '</b></div>'
