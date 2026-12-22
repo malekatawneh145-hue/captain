@@ -28,7 +28,7 @@ window.rideHome = async function (sb, driver) {
     '#ride #rtools button{min-height:44px;padding:0 14px;border-radius:999px;background:#fff;color:#1A2B21;font-size:14px;box-shadow:0 2px 10px rgba(16,40,26,.18)}#rtools svg{width:18px;height:18px;flex:none;stroke:#0B5D2E;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
     '#ride #rtools #rme{width:44px;padding:0;justify-content:center;margin-inline-start:auto}#ride #rtools #rheat.on{background:#0B5D2E;color:#fff}#rheat.on svg{stroke:#fff}' +
     '#rmap .leaflet-bottom{margin-bottom:20px}' +
-    '.carIc>div{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(11,93,46,.13)}.carIc svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));transition:transform .4s}' +
+    '.carIc>div{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(11,93,46,.13)}.carIc .dir{position:relative;width:64px;height:64px;display:grid;place-items:center;transition:transform .25s linear}.carIc .dir>svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}.carIc .dir>i{display:none;position:absolute;top:-13px;left:50%;margin-left:-9px;border:9px solid transparent;border-top:0;border-bottom:13px solid #12A150}.carIc .dir.known>i{display:block}@media (prefers-reduced-motion:reduce){.carIc .dir{transition:none}}' +
     '.rwait{display:flex;align-items:center;gap:14px}.rwait>span{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(18,161,80,.12);display:grid;place-items:center}.rwait>span:before{content:"";width:12px;height:12px;border-radius:50%;background:#12A150;animation:rpulse 1.8s ease-out infinite}' +
     '.rwait.off>span{background:#EDF0EE}.rwait.off>span:before{background:#98A39D;animation:none}@keyframes rpulse{0%{box-shadow:0 0 0 0 rgba(18,161,80,.45)}100%{box-shadow:0 0 0 16px rgba(18,161,80,0)}}@media (prefers-reduced-motion:reduce){.rwait>span:before{animation:none}}' +
     '#ride button.big{width:100%;justify-content:center;background:var(--brand);color:#fff;padding:18px;margin-top:12px;font-size:18px}' +
@@ -200,15 +200,45 @@ window.rideHome = async function (sb, driver) {
 
   // سيارة من فوق (نفس رسمة تطبيق الزبون، بالأخضر)
   var CAR = '<svg width="24" height="42" viewBox="0 0 24 42"><rect x="3" y="2" width="18" height="38" rx="7" fill="#0B5D2E" stroke="#fff" stroke-width="2"/><path d="M5.5 13C6 9 18 9 18.5 13l-1 6h-11z" fill="#DCEBE2"/><rect x="6.5" y="19.5" width="11" height="10" rx="2" fill="#12A150"/><path d="M6.5 30h11l.7 4C18 36 6 36 5.8 34z" fill="#DCEBE2"/></svg>';
+  // اتجاه السيارة على الخريطة
+  var gpsDirAt = 0, dirNow = null, cmp = null, cmpAt = 0;
+  function turn(h) {
+    var el = meMark && meMark.getElement(), d = el && el.querySelector('.dir'); if (!d) return;
+    // من أقرب جهة (من 350 لـ 10 بتلف 20 درجة، مش 340)
+    dirNow = dirNow == null ? h : dirNow + ((h - dirNow) % 360 + 540) % 360 - 180;
+    d.classList.add('known'); d.style.transform = 'rotate(' + Math.round(dirNow) + 'deg)';
+  }
+  // بوصلة الموبايل: وهو نايم من alpha، وهو واقف بالحامل من الجهة اللي ورا الشاشة (معادلة W3C)
+  function heading(e) {
+    if (e.webkitCompassHeading != null) return e.webkitCompassHeading;
+    if (e.alpha == null || !(e.absolute || e.type === 'deviceorientationabsolute')) return null;
+    var k = Math.PI / 180, a = e.alpha * k, b = (e.beta || 0) * k, g = (e.gamma || 0) * k, h = 360 - e.alpha;
+    if (Math.abs(e.beta || 0) > 30) h = Math.atan2(-Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g), -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g)) / k;
+    var o = window.screen && screen.orientation; return (h + (o && o.angle || 0) + 720) % 360;
+  }
+  function onCompass(e) {
+    var h = heading(e); if (h == null || isNaN(h)) return;
+    // تنعيم: الحساس بيرجف
+    var x = Math.cos(h * Math.PI / 180), y = Math.sin(h * Math.PI / 180);
+    cmp = cmp ? [cmp[0] * .8 + x * .2, cmp[1] * .8 + y * .2] : [x, y];
+    var now = Date.now(); if (now - cmpAt < 200 || now - gpsDirAt < 5000) return;
+    h = (Math.atan2(cmp[1], cmp[0]) * 180 / Math.PI + 360) % 360;
+    if (dirNow != null && Math.abs(((h - dirNow) % 360 + 540) % 360 - 180) < 4) return;
+    cmpAt = now; turn(h);
+  }
+  // بس والشاشة ظاهرة (توفير بطارية)
+  var cmpEv = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+  function compass() { window.removeEventListener(cmpEv, onCompass); cmp = null; if (alive && !document.hidden) window.addEventListener(cmpEv, onCompass); }
+  document.addEventListener('visibilitychange', compass); compass();
   window.capGpsChanged = function () { shown = null; refresh(); };
   onCaptainPos(function (p) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
-      if (!meMark) meMark = L.marker(me, { title: 'موقعك', keyboard: false, icon: L.divIcon({ className: 'carIc', html: '<div>' + CAR + '</div>', iconSize: [64, 64], iconAnchor: [32, 32] }) }).addTo(map);
+      if (!meMark) meMark = L.marker(me, { title: 'موقعك', keyboard: false, icon: L.divIcon({ className: 'carIc', html: '<div><div class=dir><i></i>' + CAR + '</div></div>', iconSize: [64, 64], iconAnchor: [32, 32] }) }).addTo(map);
       else meMark.setLatLng(me);
-      // السيارة بتلف مع اتجاه المشي
-      var hd = p.coords.heading, sv = hd != null && !isNaN(hd) && p.coords.speed > 1.5 && meMark.getElement() && meMark.getElement().querySelector('svg');
-      if (sv) sv.style.transform = 'rotate(' + Math.round(hd) + 'deg)';
+      // ماشي: الاتجاه من الـ GPS (أدق). واقف: من بوصلة الموبايل
+      var hd = p.coords.heading;
+      if (hd != null && !isNaN(hd) && p.coords.speed > 1.5) { gpsDirAt = Date.now(); turn(hd); }
       if (first) { map.setView(me, 15); shown = null; refresh(); }
       sendLoc(10000);
   });
