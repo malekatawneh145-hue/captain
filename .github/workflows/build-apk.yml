@@ -5,6 +5,12 @@ permissions:
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'test = نسخة تجربة برابط لحالها، latest = للناس'
+        type: choice
+        options: [test, latest]
+        default: test
 
 jobs:
   build:
@@ -87,8 +93,9 @@ jobs:
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ matrix.app }}-latest
-          name: Yalla ${{ matrix.app }} — latest
+          tag_name: ${{ matrix.app }}-${{ inputs.target }}
+          name: Yalla ${{ matrix.app }} — ${{ inputs.target }}
+          prerelease: ${{ inputs.target == 'test' }}
           files: yalla-${{ matrix.app }}.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
