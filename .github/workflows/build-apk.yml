@@ -19,7 +19,7 @@ jobs:
       APK_CERT: 4856259282559d7aae9977b8b23977eaa89bbcceae111158f0c184f380982ae8
     strategy:
       matrix:
-        app: [captain, admin]
+        app: [captain, admin, topup]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
