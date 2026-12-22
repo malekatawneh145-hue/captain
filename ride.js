@@ -142,7 +142,7 @@ window.rideHome = async function (sb, driver) {
     if (online && srvOn === false) { goOnline(); sendLoc(0); shown = null; refresh(); return; } // إعادة محاولة
     online = !online;
     if (online) { window.ylAskNotify && ylAskNotify(); keepAwake(); }
-    else if (lock) { lock.release(); lock = null; }
+    else { if (lock) { lock.release(); lock = null; } if (window.ylStopOrderTone) ylStopOrderTone(); }
     localStorage.setItem('cap_online', online ? '1' : '0');
     if (window.ylPushDuty) ylPushDuty(online);
     paintOnline();
@@ -496,9 +496,14 @@ window.rideHome = async function (sb, driver) {
   function alertNew(list) {
     var fresh = list.filter(function (o) { return !seenOrders[o.id]; });
     list.forEach(function (o) { seenOrders[o.id] = 1; });
+    // الطلب اللي رن صار مش بالقائمة؟ (كابتن ثاني أخده، أو انتهت مهلته) — سكّت حتى لو في طلبات تانية
+    if (window.ylRingingOrderId) {
+      var rId = ylRingingOrderId();
+      if (rId && !list.find(function (o) { return o.id === rId; }) && window.ylStopOrderTone) ylStopOrderTone();
+    }
     if (fresh.length && window.ylAlert) {
       var o = fresh[0];
-      ylAlert({ title: 'طلب جديد 🚕', tag: 'order', body: (o.price == null ? 'بدون وجهة (بالعداد)' : o.price) + ' · من ' + (o.pickup_name || '-') });
+      ylAlert({ title: 'طلب جديد 🚕', tag: 'order', orderId: o.id, body: (o.price == null ? 'بدون وجهة (بالعداد)' : o.price) + ' · من ' + (o.pickup_name || '-') });
     }
   }
 
