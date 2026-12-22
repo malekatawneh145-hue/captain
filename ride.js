@@ -30,6 +30,7 @@ window.rideHome = async function (sb, driver) {
     // البوصلة: فوق زر موقعي (وقت الرحلة بتنزل مكانه). الإبرة الحمرا عالشمال
     '#ride #rcomp{position:absolute;bottom:88px;left:12px;z-index:500;width:44px;height:44px;padding:0;justify-content:center;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(16,40,26,.18)}#ride.trip #rcomp{bottom:34px}#rcomp svg{width:30px;height:30px}#ride #rcomp.on{background:#0B5D2E}#rcomp .s{fill:#B9C4BE}#ride #rcomp.on .s{fill:#fff}' +
     '.carIc>div{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(11,93,46,.13)}.carIc .dir{position:relative;width:64px;height:64px;display:grid;place-items:center;transition:transform .25s linear}.carIc .dir>svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}@media (prefers-reduced-motion:reduce){.carIc .dir{transition:none}}' +
+    '.rgps{text-align:center}.rgps>span{display:grid;place-items:center;width:76px;height:76px;margin:2px auto 10px;border-radius:50%;background:#FDECEA}.rgps svg{width:40px;height:40px;fill:none;stroke:#B3372B;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rgps b{display:block;font-size:20px;font-weight:800;margin-bottom:2px}' +
     '.rwait{display:flex;align-items:center;gap:14px}.rwait>span{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(18,161,80,.12);display:grid;place-items:center}.rwait>span:before{content:"";width:12px;height:12px;border-radius:50%;background:#12A150;animation:rpulse 1.8s ease-out infinite}' +
     '.rwait.off>span{background:#EDF0EE}.rwait.off>span:before{background:#98A39D;animation:none}@keyframes rpulse{0%{box-shadow:0 0 0 0 rgba(18,161,80,.45)}100%{box-shadow:0 0 0 16px rgba(18,161,80,0)}}@media (prefers-reduced-motion:reduce){.rwait>span:before{animation:none}}' +
     '#ride button.big{width:100%;justify-content:center;background:var(--brand);color:#fff;padding:18px;margin-top:12px;font-size:18px}' +
@@ -117,7 +118,7 @@ window.rideHome = async function (sb, driver) {
     return sb.rpc('set_my_online', { p_online: online }).then(function (r) { done(!r.error); }, function () { done(false); });
   }
   function paintOnline() {
-    var b = q('ronline'), bad = online && srvOn === false;
+    var b = q('ronline'), bad = online && srvOn === false && !(window.capGpsOff && capGpsOff()); // الموقع مطفي: زر الموقع لحاله، بلا زر النت
     b.className = !online ? '' : bad ? 'bad' : 'on'; b.textContent = !online ? 'ابدأ استقبال الطلبات' : bad ? 'جرّب الاتصال كمان مرة' : 'وقّف استقبال الطلبات';
   }
   paintOnline();
@@ -248,7 +249,7 @@ window.rideHome = async function (sb, driver) {
   var cmpEv = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
   function compass() { window.removeEventListener(cmpEv, onCompass); cmp = null; if (alive && !document.hidden) window.addEventListener(cmpEv, onCompass); }
   document.addEventListener('visibilitychange', compass); compass();
-  window.capGpsChanged = function () { shown = null; refresh(); };
+  window.capGpsChanged = function () { paintOnline(); if (curTrip) return; shown = null; if (busy) setTimeout(refresh, 500); else refresh(); };
   onCaptainPos(function (p) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
@@ -266,6 +267,7 @@ window.rideHome = async function (sb, driver) {
   // بنبعت الموقع كل 10 ثواني وقت الحركة، وكل 30 ثانية لو الكابتن واقف (ليضل ظاهر للزبائن)
   function sendLoc(gap) {
     if (!me || !(online || curTrip) || Date.now() - lastSent < gap) return;
+    if (!curTrip && capGpsOff()) return; // ما منبعت موقع قديم على إنه جديد
     lastSent = Date.now();
     sb.rpc('update_my_location', { p_lat: me[0], p_lng: me[1] }).then(function () {});
   }
@@ -553,22 +555,13 @@ window.rideHome = async function (sb, driver) {
     var p = q('rpanel');
     p.innerHTML = '';
     clearRoute();
-    if (list.length || !me) add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : window.capGpsErr === 1 ? 'ما رح توصلك طلبات هلأ' : 'بانتظار طلبات قريبة', 'rh');
+    if (list.length) add(p, 'b', 'طلبات قريبة منك (' + list.length + ')', 'rh');
     else if (srvOn === false) state(p, 'ما في اتصال', 'النت ضعيف أو مقطوع. ما رح توصلك طلبات لحد ما يرجع.', 1);
-    else state(p, 'إنت متصل', 'بانتظار طلبات قريبة، ورح يرن أول ما يجيك طلب.');
-    if (!me) {
-      // بدون موقع ما بيوصل الكابتن ولا طلب (الطلبات بتروح للأقرب): تنبيه واضح وزر محاولة
-      var gc = add(p, 'div', '', 'rcard');
-      if (window.capGpsErr === 1) {
-        add(gc, 'b', 'الموقع مسكّر').style.cssText = 'display:block;font-size:17px';
-        add(gc, 'div', 'بدون موقعك ما رح توصلك طلبات، لأنو الطلب بيروح لأقرب كابتن.');
-        add(gc, 'div', 'فعّله من: إعدادات الموبايل ← التطبيقات ← المتصفح ← الأذونات ← الموقع ← سماح', 'rmut');
-        var rt = add(gc, 'button', 'جرّب كمان مرة');
-        rt.type = 'button';
-        rt.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:800 15px Cairo,sans-serif';
-        rt.onclick = function () { window.capGpsErr = 0; if (window.capGps) capGps(true, true); shown = null; refresh(); };
-      } else add(gc, 'div', 'عم نحدد موقعك...');
-    }
+    else if (me) state(p, 'إنت متصل', 'بانتظار طلبات قريبة، ورح يرن أول ما يجيك طلب.');
+    else if (capGpsState() === 'weak') {
+      state(p, 'إشارة الموقع ضعيفة', 'موقعك شغّال بس ما عم يلقط. اطلع لمكان مكشوف أو قرّب من الشباك.', 1);
+      askBtn(p, 'جرّب كمان مرة', 0);
+    } else state(p, 'عم نحدد موقعك...', 'ثواني وبتبلّش توصلك الطلبات.');
     list.forEach(function (o) {
       var c = add(p, 'div', '', 'rcard'); c.setAttribute('data-oid', o.id);
       var hd = add(c, 'div', '', 'rrow');
@@ -595,6 +588,36 @@ window.rideHome = async function (sb, driver) {
     });
   }
 
+  function askBtn(p, t, main) {
+    var b = add(p, 'button', t, main ? 'big' : ''); b.type = 'button';
+    b.style.cssText = main ? 'min-height:54px;padding:12px;margin-top:14px;font-weight:800' : 'width:100%;justify-content:center;min-height:48px;margin-top:12px;border:1.5px solid var(--line)';
+    b.onclick = async function () {
+      b.disabled = true; b.textContent = 'عم نجرّب...';
+      var before = capGpsState(), now = await capGpsAsk();
+      if (b.isConnected) { b.disabled = false; b.textContent = t; }
+      // لسا مطفي أو ممنوع: ما بيقدر التطبيق يفعّله لحاله، فمندلّه وين
+      if (now === before && capGpsOff()) { gpsHelp = true; shown = null; refresh(); }
+    };
+    return b;
+  }
+  // الموقع مطفي أو ممنوع: ما بتوصله طلبات (الطلب بيروح لأقرب كابتن)
+  var gpsHelp = false;
+  function gpsPanel(st) {
+    waitTrip(null); clearRoute();
+    var p = q('rpanel'); p.innerHTML = '';
+    var w = add(p, 'div', '', 'rgps'); w.setAttribute('role', 'alert');
+    var ic = add(w, 'span'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/><path d="M3 3l18 18"/></svg>';
+    add(w, 'b', st === 'off' ? 'موقعك مطفي' : 'التطبيق ممنوع من الموقع');
+    add(w, 'div', 'فعّله لتستلم الطلبات. الطلب بيروح لأقرب كابتن، وبدون موقعك ما منعرف وينك.', 'rmut');
+    askBtn(p, 'فعّل الموقع', 1);
+    if (!gpsHelp) return;
+    var h = add(p, 'div', '', 'rcard'); add(h, 'b', 'كيف بفعّله؟');
+    var apk = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+    var o = add(h, 'ol'); o.style.cssText = 'margin:4px 0 0;padding-inline-start:20px';
+    (st === 'off' ? ['انزل بإصبعك من فوق الشاشة لتحت', 'اكبس على "الموقع" أو "Location" ليصير شغّال', 'ارجع للتطبيق، وبيكمّل لحاله']
+      : apk ? ['افتح إعدادات الموبايل ← التطبيقات', 'اختار Yalla Captain ← الأذونات ← الموقع', 'اختار "السماح أثناء استخدام التطبيق"، وارجع لهون']
+      : ['اكبس على العلامة جنب عنوان الموقع فوق', 'الأذونات ← الموقع ← سماح', 'حدّث الصفحة']).forEach(function (t) { add(o, 'li', t); });
+  }
   // الرحلة خلصت بلا نت: شاشة واضحة بدل ما تضل شاشة الرحلة القديمة
   function queuedPanel() {
     waitTrip(null); clearRoute();
@@ -635,6 +658,7 @@ window.rideHome = async function (sb, driver) {
       lsSet('cap_ride', data || null);
       window.capOnTrip = !!data;
       if (window.capGps) capGps(online || !!data);
+      if (online && !data) capGpsProbe(); // بيكشف إذا طفّى الموقع وهو متصل
       if (data) curTrip = data.trip_id;
       else if (curTrip) { curTrip = null; showBill('الزبون ألغى الرحلة ❌'); window.ylAlert && ylAlert({ title: 'الزبون ألغى الرحلة', tones: [660, 440], tag: 'trip' }); }
       if (!data && !online) {
@@ -644,7 +668,10 @@ window.rideHome = async function (sb, driver) {
           var p = q('rpanel'); p.innerHTML = '';
           state(p, 'إنت غير متصل', 'ما بتوصلك طلبات لحد ما تتصل.', 1);
         };
+      } else if (!data && capGpsOff()) {
+        data = 'gps:' + capGpsState() + gpsHelp; render = function () { gpsPanel(capGpsState()); };
       } else if (!data) {
+        gpsHelp = false;
         var o = await withTimeout(sb.rpc('available_orders', { p_lat: me ? me[0] : null, p_lng: me ? me[1] : null }), 15000);
         if (o.error) throw o.error;
         data = o.data || [];
@@ -795,14 +822,58 @@ window.rideHome = async function (sb, driver) {
     gpsHigh = high;
     if (gpsId != null) navigator.geolocation.clearWatch(gpsId);
     gpsId = navigator.geolocation.watchPosition(function (p) {
-      pos = p.coords; lastPos = p; track(p); window.capGpsErr = 0;
+      pos = p.coords; lastPos = p; track(p); window.capGpsErr = 0; setGps('ok');
       posListeners.forEach(function (f) { try { f(p); } catch (e) {} });
     }, function (e) {
-      var was = window.capGpsErr; window.capGpsErr = e && e.code;
-      if (window.capGpsErr !== was && window.capGpsChanged) capGpsChanged();
+      window.capGpsErr = e && e.code; capGpsProbe(true);
     }, high ? { enableHighAccuracy: true, maximumAge: 5000 } : { enableHighAccuracy: false, maximumAge: 120000 });
   };
-  capGps(true);
+  // حالة الموقع: ok شغّال · wait عم ندوّر · weak إشارة ضعيفة · off الـ GPS مطفي بالموبايل · denied التطبيق ممنوع
+  var gps = 'wait', gpsAt = Date.now(), probeAt = 0;
+  window.capGpsState = function () { return gps; };
+  window.capGpsOff = function () { return gps === 'off' || gps === 'denied'; };
+  function setGps(v) {
+    if (v === gps) return;
+    var back = capGpsOff() && v !== 'ok' && v !== 'off' && v !== 'denied';
+    gps = v; if (v === 'wait') gpsAt = Date.now();
+    if (back) capGps(gpsHigh, true); // رجع فعّله: المتابعة القديمة ممكن تكون ماتت
+    if (window.capGpsChanged) capGpsChanged();
+  }
+  // بالـ APK: إضافة الموقع بتعرف بالزبط إذا الـ GPS مطفي. بالمتصفح: من الإذن ورقم الخطأ
+  var plug = window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform() && Capacitor.Plugins && Capacitor.Plugins.Geolocation;
+  function granted(x) { return x && (x.location === 'granted' || x.coarseLocation === 'granted'); }
+  // الموقع مسموح وشغّال: يا وصل، يا لسا عم ندوّر (15 ثانية)، يا الإشارة ضعيفة
+  function searching() { setGps(lastPos && !capGpsOff() && gps === 'ok' ? 'ok' : gps === 'weak' || (gps === 'wait' && Date.now() - gpsAt > 15000) ? 'weak' : 'wait'); }
+  window.capGpsProbe = async function (now) {
+    if (!now && Date.now() - probeAt < 4500) return; probeAt = Date.now();
+    var err = window.capGpsErr;
+    if (plug) {
+      try { var c = await plug.checkPermissions(); if (granted(c) || (c && c.location === 'prompt' && err !== 1)) searching(); else setGps('denied'); } // prompt: السؤال لسا طالع قدامه
+      catch (e) { if (/not enabled|disabled/i.test(e && e.message || '')) setGps('off'); else searching(); }
+      return;
+    }
+    if (!navigator.geolocation) return setGps('denied');
+    var st = null; try { st = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) {}
+    if (st === 'denied') return setGps('denied');
+    // مسموح للموقع، والموبايل بيرفض (1) أو ما في مزوّد موقع (2): الـ GPS مطفي
+    if (err === 1) return setGps(st === 'granted' ? 'off' : 'denied');
+    if (err === 2) return setGps('off');
+    searching();
+  };
+  // زر "فعّل الموقع": بيطلب الإذن من جديد وبيجرّب. بيرجّع الحالة بعد المحاولة
+  window.capGpsAsk = async function () {
+    if (plug) try { await plug.requestPermissions(); } catch (e) {}
+    await new Promise(function (ok) {
+      if (!navigator.geolocation) return ok();
+      var t = setTimeout(ok, 6000);
+      navigator.geolocation.getCurrentPosition(function (p) { clearTimeout(t); window.capGpsErr = 0; ok(); }, function (e) { clearTimeout(t); window.capGpsErr = e && e.code !== 3 ? e.code : 0; ok(); }, { enableHighAccuracy: true, timeout: 5500, maximumAge: 0 });
+    });
+    await capGpsProbe(true);
+    if (!capGpsOff()) { gps = 'wait'; gpsAt = Date.now(); capGps(gpsHigh, true); if (window.capGpsChanged) capGpsChanged(); }
+    return gps;
+  };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (gps !== 'ok') window.capGpsErr = 0, capGps(gpsHigh, true); setTimeout(function () { capGpsProbe(true); }, 600); } });
+  capGps(true); capGpsProbe(true);
   setInterval(function () {
     var now = Date.now(), dt = (now - last) / 1000;
     last = now;
