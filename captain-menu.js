@@ -134,7 +134,8 @@
     };
     cmPhone();
     $('nav').innerHTML = items.map(function (it) {
-      return '<button type="button" class="item" data-go="' + it[2] + '"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + icons[it[0]] + '</svg></span><span>' + it[1] + '</span></button>';
+      var labelClass = it[2] === 'install' ? ' class="mInstallLabel"' : '';
+      return '<button type="button" class="item" data-go="' + it[2] + '"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + icons[it[0]] + '</svg></span><span' + labelClass + '>' + it[1] + '</span></button>';
     }).join('');
 
     // خدمة العملاء: كبسة برّا أو زر الرجوع بيسكّرها
@@ -515,12 +516,11 @@
       curGo = go; pages[go]();
     };
     // تحديث تسمية زر التحديث (نزّل vs حدّث) عند فتح القائمة
-    var _origSetOpen = setOpen;
     fab.addEventListener('click', function () {
       setTimeout(function () {
         try {
           var lbl = window.ylInstallLabel && window.ylInstallLabel();
-          var el = root.querySelector('[data-go="install"] .lbl, [data-go="install"] b, [data-go="install"] span');
+          var el = root.querySelector('[data-go="install"] .mInstallLabel');
           if (lbl && el) el.textContent = lbl;
         } catch (e) {}
       }, 50);

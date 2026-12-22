@@ -315,7 +315,7 @@
           return '<div class="row"><span>'
             + '<span class="pill' + cls + '">' + labels[x.kind] + '</span><br>'
             + (x.captain_name ? '<b>' + esc(x.captain_name) + '</b>' : (x.code ? '<code dir="ltr">' + esc(x.code) + '</code>' : ''))
-            + '<div class="mut">' + fmtDate(x.created_at) + '</div></span>'
+            + '<div class="mut">' + fmtDate(x.at || x.created_at) + '</div></span>'
             + '<b class="' + (isMoney ? 'bal' : 'mut') + '">' + money(x.amount) + '</b></div>';
         }).join('') : '<p class="mut">ما في عمليات لسا</p>')
       + '</div>';
