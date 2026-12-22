@@ -5,20 +5,18 @@
 
   function paintBtn() {
     var btn = document.getElementById('rradius');
-    if (btn) btn.textContent = Math.round(radius) + ' كم';
+    if (btn) btn.lastChild.textContent = Math.round(radius) + ' كم';
   }
 
-  // الزر على الشاشة الرئيسية (جنب زر الخريطة)
+  // الزر على الشاشة الرئيسية (جنب زر أماكن الطلبات، ride.js)
   function ensureBtn() {
-    var holder = document.getElementById('rmap'); if (!holder) return;
+    var holder = document.getElementById('rtools'); if (!holder) return;
     if (document.getElementById('rradius')) return;
     var b = document.createElement('button');
     b.id = 'rradius'; b.type = 'button';
     b.setAttribute('aria-label', 'نطاق الاستقبال');
-    b.style.cssText = 'position:absolute;left:12px;bottom:58px;z-index:500;border-radius:999px!important;padding:8px 14px!important;background:#121614!important;border:1px solid #2A312D!important;color:#fff;font:700 14px Cairo,sans-serif';
-    b.textContent = Math.round(radius) + ' كم';
-    holder.appendChild(b);
-    if (window.L) L.DomEvent.disableClickPropagation(b);
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg><span></span>';
+    holder.insertBefore(b, holder.firstChild); paintBtn();
     b.onclick = openSheet;
   }
 
@@ -97,6 +95,6 @@
     ensureBtn();
     if (waiting == null) { waiting = 1; load(); }
   }
-  // عم نحاول نركّب الزر لحتى #rmap يظهر
-  var iv = setInterval(function () { if (document.getElementById('rmap')) { tick(); clearInterval(iv); } }, 500);
+  // عم نحاول نركّب الزر لحتى #rtools يظهر
+  var iv = setInterval(function () { if (document.getElementById('rtools')) { tick(); clearInterval(iv); } }, 500);
 })();

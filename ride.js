@@ -13,13 +13,24 @@ window.rideHome = async function (sb, driver) {
   root.dir = 'rtl';
   root.innerHTML =
     '<style>' +
+    // ألوان فاتحة متل تطبيق الزبون، والخريطة لآخر الشاشة
+    '#ride{--bg:#F4F7F5;--card:#fff;--card2:#F4F7F5;--line:#E1E9E4;--ink:#1A2B21;--muted:#5B6B62;--brand:#0B5D2E;--gold:#0B5D2E;--ok:#12A150}' +
     '#ride{position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-family:Cairo,sans-serif}' +
-    '#rtop{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px 70px}' +
+    '#rtop{position:absolute;top:0;left:0;right:0;z-index:600;display:flex;justify-content:flex-end;padding:calc(8px + env(safe-area-inset-top)) 72px 0 12px;pointer-events:none}#rtop>*{pointer-events:auto}#ride #rname{display:none}' +
     '#rtop b{font-size:17px}' +
-    '#rmap{flex:1;min-height:0;background:#1d2420}' +
-    '#rpanel{padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:58%;overflow:auto;background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.4)}' +
+    '#rmap{flex:1;min-height:0;background:#EEF1EF}' +
+    '#rpanel{padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:58%;overflow:auto;position:relative;z-index:601;margin-top:-22px;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 20px rgba(16,40,26,.12)}' +
     '#ride button,#ride a.b{width:auto;margin:0;border:0;border-radius:14px;padding:10px 14px;background:var(--card2);color:var(--ink);font:700 15px Cairo,sans-serif;text-decoration:none;display:inline-flex;align-items:center;gap:6px}' +
-    '#ride #ronline{border-radius:999px;padding:8px 16px}' +
+    '#ride #ronline{border-radius:999px;padding:0 16px;min-height:44px;background:#fff;color:#1A2B21;box-shadow:0 2px 10px rgba(16,40,26,.18);gap:8px}' +
+    '#ronline i{width:10px;height:10px;border-radius:50%;background:#98A39D}#ronline.on i{background:#12A150;box-shadow:0 0 0 4px rgba(18,161,80,.18)}#ride #ronline.bad{color:#B54708}#ronline.bad i{background:#B54708}' +
+    // أزرار الخريطة: نطاق الاستقبال وأماكن الطلبات بصف واحد، وزر موقعي عالطرف التاني
+    '#rtools{position:absolute;left:12px;right:12px;bottom:34px;z-index:500;display:flex;gap:8px;align-items:center;direction:rtl}' +
+    '#ride #rtools button{min-height:44px;padding:0 14px;border-radius:999px;background:#fff;color:#1A2B21;font-size:14px;box-shadow:0 2px 10px rgba(16,40,26,.18)}#rtools svg{width:18px;height:18px;flex:none;stroke:#0B5D2E;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+    '#ride #rtools #rme{width:44px;padding:0;justify-content:center;margin-inline-start:auto}#ride #rtools #rheat.on{background:#0B5D2E;color:#fff}#rheat.on svg{stroke:#fff}' +
+    '#rmap .leaflet-bottom{margin-bottom:20px}' +
+    '.carIc>div{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(11,93,46,.13)}.carIc svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));transition:transform .4s}' +
+    '.rwait{display:flex;align-items:center;gap:14px}.rwait>span{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(18,161,80,.12);display:grid;place-items:center}.rwait>span:before{content:"";width:12px;height:12px;border-radius:50%;background:#12A150;animation:rpulse 1.8s ease-out infinite}' +
+    '.rwait.off>span{background:#EDF0EE}.rwait.off>span:before{background:#98A39D;animation:none}@keyframes rpulse{0%{box-shadow:0 0 0 0 rgba(18,161,80,.45)}100%{box-shadow:0 0 0 16px rgba(18,161,80,0)}}@media (prefers-reduced-motion:reduce){.rwait>span:before{animation:none}}' +
     '#ride #rout{display:none}' +
     '#ride button.big{width:100%;justify-content:center;background:var(--brand);color:#fff;padding:18px;margin-top:12px;font-size:18px}' +
     '.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}' +
@@ -33,8 +44,8 @@ window.rideHome = async function (sb, driver) {
     '.rmeter{margin-top:12px;padding:14px;border-radius:18px;background:var(--card2);border:1px solid var(--line)}' +
     '.rfare{font:800 44px Cairo,sans-serif;color:var(--ink);line-height:1.2}' +
     '.rbar{height:6px;border-radius:6px;background:var(--line);margin:8px 0 6px;overflow:hidden}.rbar i{display:block;height:100%;width:0;background:#12A150;transition:width .6s}' +
-    '.rns{display:block;width:100%;margin-top:10px;padding:14px;border-radius:14px;border:1.5px solid #3DDC84;background:transparent;color:#3DDC84;font:800 15px Cairo,sans-serif}.rns:disabled{opacity:.5;border-color:var(--line);color:var(--muted)}' +
-    '#ylChat{--chat-bg:#1B201D;--chat-ink:#F2F5F3;--chat-line:#2A312D;--chat-soft:#222824;--brand:#12A150}' +
+    '.rns{display:block;width:100%;margin-top:10px;padding:14px;border-radius:14px;border:1.5px solid var(--brand);background:transparent;color:var(--brand);font:800 15px Cairo,sans-serif}.rns:disabled{opacity:.5;border-color:var(--line);color:var(--muted)}' +
+    '#ylChat{--chat-bg:#fff;--chat-ink:#1A2B21;--chat-line:#E1E9E4;--chat-soft:#F4F7F5;--brand:#0B5D2E}' +
     '.rpt{display:flex;gap:10px;align-items:flex-start}.rpt i{width:10px;height:10px;border-radius:50%;margin-top:10px;flex:none}' +
     '.rpt.a i{background:var(--ok)}.rpt.b i{background:var(--brand)}' +
     '#ride a.wa{background:#1FA855;color:#fff}' +
@@ -106,9 +117,8 @@ window.rideHome = async function (sb, driver) {
   }
   function paintOnline() {
     var b = q('ronline'), bad = online && srvOn === false;
-    b.textContent = !online ? '⚫ غير متصل' : bad ? '⚠️ مش واصل، اكبس لتعيد' : '🟢 متصل';
-    b.style.background = !online ? '#444' : bad ? '#B54708' : '#1fa855';
-    b.style.color = '#fff';
+    b.className = !online ? '' : bad ? 'bad' : 'on'; b.textContent = '';
+    add(b, 'i'); add(b, 'span', !online ? 'غير متصل' : bad ? 'مش واصل، اكبس لتعيد' : 'متصل');
   }
   paintOnline();
   goOnline();
@@ -155,7 +165,7 @@ window.rideHome = async function (sb, driver) {
     q('rpanel').textContent = 'ما تحملت الخريطة، افحص النت وحدّث الصفحة';
     return;
   }
-  map = L.map('rmap').fitBounds([[32.3, 35.6], [37.35, 42.4]]);
+  map = L.map('rmap', { zoomControl: false }).fitBounds([[32.3, 35.6], [37.35, 42.4]]);
   // تنبيه قبل ما تنتهي الرخصة أو أوراق السيارة (مرة باليوم)
   sb.rpc('my_car').then(function (r) {
     var c = r.data || {}, msgs = [];
@@ -168,12 +178,16 @@ window.rideHome = async function (sb, driver) {
   });
   // خريطة أماكن الطلبات (آخر 7 أيام): دواير خضرا، كل ما كانت أكبر في طلبات أكثر
   var heat = null, heatBtn = document.createElement('button');
-  heatBtn.id = 'rheat'; heatBtn.type = 'button'; heatBtn.textContent = 'أماكن الطلبات';
+  function ico(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; }
+  heatBtn.id = 'rheat'; heatBtn.type = 'button'; heatBtn.innerHTML = ico('<path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>');
+  add(heatBtn, 'span', 'أماكن الطلبات');
   heatBtn.setAttribute('aria-label', 'عرض أماكن الطلبات الكثيرة على الخريطة');
-  heatBtn.style.cssText = 'position:absolute;left:12px;bottom:12px;z-index:500;border-radius:999px!important;padding:8px 14px!important;background:#121614!important;border:1px solid #2A312D!important';
-  q('rmap').appendChild(heatBtn); L.DomEvent.disableClickPropagation(heatBtn);
+  var tools = add(q('rmap'), 'div'); tools.id = 'rtools'; tools.appendChild(heatBtn); L.DomEvent.disableClickPropagation(tools);
+  var meBtn = add(tools, 'button'); meBtn.id = 'rme'; meBtn.type = 'button'; meBtn.setAttribute('aria-label', 'رجّعني لموقعي');
+  meBtn.innerHTML = ico('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>');
+  meBtn.onclick = function () { if (me) map.setView(me, 16); };
   heatBtn.onclick = async function () {
-    if (heat) { map.removeLayer(heat); heat = null; heatBtn.style.background = '#121614'; return; }
+    if (heat) { map.removeLayer(heat); heat = null; heatBtn.className = ''; return; }
     var r = await sb.rpc('demand_points');
     if (r.error || !r.data) return showBill('ما قدرنا نجيب أماكن الطلبات');
     if (!r.data.length) return showBill('لسا ما في طلبات كفاية لنرسم الخريطة');
@@ -181,16 +195,21 @@ window.rideHome = async function (sb, driver) {
     heat = L.layerGroup(r.data.map(function (p) {
       return L.circle([+p.lat, +p.lng], { radius: 120 + 280 * p.n / mx, stroke: false, fillColor: '#3DDC84', fillOpacity: 0.15 + 0.45 * p.n / mx, interactive: false });
     })).addTo(map);
-    heatBtn.style.background = '#0E8040';
+    heatBtn.className = 'on';
   };
   load('script', { src: 'map.js?v=4' }).then(function () { niceMap(map, load); });
 
+  // سيارة من فوق (نفس رسمة تطبيق الزبون، بالأخضر)
+  var CAR = '<svg width="24" height="42" viewBox="0 0 24 42"><rect x="3" y="2" width="18" height="38" rx="7" fill="#0B5D2E" stroke="#fff" stroke-width="2"/><path d="M5.5 13C6 9 18 9 18.5 13l-1 6h-11z" fill="#DCEBE2"/><rect x="6.5" y="19.5" width="11" height="10" rx="2" fill="#12A150"/><path d="M6.5 30h11l.7 4C18 36 6 36 5.8 34z" fill="#DCEBE2"/></svg>';
   window.capGpsChanged = function () { shown = null; refresh(); };
   onCaptainPos(function (p) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
-      if (!meMark) meMark = L.marker(me, { title: 'موقعك', keyboard: false, icon: L.divIcon({ className: 'carIc', html: '<div style=font-size:32px>🚗</div>', iconSize: [32, 32], iconAnchor: [16, 16] }) }).addTo(map);
+      if (!meMark) meMark = L.marker(me, { title: 'موقعك', keyboard: false, icon: L.divIcon({ className: 'carIc', html: '<div>' + CAR + '</div>', iconSize: [64, 64], iconAnchor: [32, 32] }) }).addTo(map);
       else meMark.setLatLng(me);
+      // السيارة بتلف مع اتجاه المشي
+      var hd = p.coords.heading, sv = hd != null && !isNaN(hd) && p.coords.speed > 1.5 && meMark.getElement() && meMark.getElement().querySelector('svg');
+      if (sv) sv.style.transform = 'rotate(' + Math.round(hd) + 'deg)';
       if (first) { map.setView(me, 15); shown = null; refresh(); }
       sendLoc(10000);
   });
@@ -217,6 +236,11 @@ window.rideHome = async function (sb, driver) {
     return e;
   }
 
+  // سطر الحالة تحت: دائرة + عنوان + شرح
+  function state(p, t, sub, off) {
+    var w = add(p, 'div', '', 'rwait' + (off ? ' off' : '')); add(w, 'span');
+    var d = add(w, 'div'); add(d, 'b', t).style.cssText = 'display:block;font-size:18px'; add(d, 'div', sub, 'rmut');
+  }
   function clearRoute() {
     if (goalMark) map.removeLayer(goalMark);
     if (line) map.removeLayer(line);
@@ -482,26 +506,27 @@ window.rideHome = async function (sb, driver) {
     var p = q('rpanel');
     p.innerHTML = '';
     clearRoute();
-    add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : (!me && window.capGpsErr === 1 ? 'ما رح توصلك طلبات هلأ' : 'بانتظار طلبات قريبة... 🕐'), 'rh');
+    if (list.length || !me) add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : window.capGpsErr === 1 ? 'ما رح توصلك طلبات هلأ' : 'بانتظار طلبات قريبة', 'rh');
+    else state(p, 'بانتظار طلبات قريبة', 'خلّي التطبيق مفتوح، رح يرن أول ما يجيك طلب.');
     if (!me) {
       // بدون موقع ما بيوصل الكابتن ولا طلب (الطلبات بتروح للأقرب): تنبيه واضح وزر محاولة
       var gc = add(p, 'div', '', 'rcard');
       if (window.capGpsErr === 1) {
-        add(gc, 'b', '📍 الموقع مسكّر').style.cssText = 'display:block;font-size:17px';
+        add(gc, 'b', 'الموقع مسكّر').style.cssText = 'display:block;font-size:17px';
         add(gc, 'div', 'بدون موقعك ما رح توصلك طلبات، لأنو الطلب بيروح لأقرب كابتن.');
         add(gc, 'div', 'فعّله من: إعدادات الموبايل ← التطبيقات ← المتصفح ← الأذونات ← الموقع ← سماح', 'rmut');
         var rt = add(gc, 'button', 'جرّب كمان مرة');
         rt.type = 'button';
         rt.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:14px;background:var(--brand);color:#fff;font:800 15px Cairo,sans-serif';
         rt.onclick = function () { window.capGpsErr = 0; if (window.capGps) capGps(true, true); shown = null; refresh(); };
-      } else add(gc, 'div', 'عم نحدد موقعك... 📡');
+      } else add(gc, 'div', 'عم نحدد موقعك...');
     }
     list.forEach(function (o) {
       var c = add(p, 'div', '', 'rcard'); c.setAttribute('data-oid', o.id);
       var hd = add(c, 'div', '', 'rrow');
-      add(hd, 'span', o.price == null ? 'بالعداد 🚕' : o.price, 'rprice');
+      add(hd, 'span', o.price == null ? 'بالعداد' : o.price, 'rprice');
       if (o.km != null) {
-        var dk = add(c, 'div', '🚗 الزبون بعيد عنك ' + distTxt(o.km), 'rdist');
+        var dk = add(c, 'div', 'الزبون بعيد عنك ' + distTxt(o.km), 'rdist');
         dk.style.cssText = 'font-weight:800;font-size:16px;color:var(--brand);margin:6px 0 2px';
       }
       var pa = add(c, 'div', '', 'rpt a'); add(pa, 'i'); add(pa, 'span', 'من: ' + (o.pickup_name || '-'));
@@ -569,8 +594,8 @@ window.rideHome = async function (sb, driver) {
         render = function () {
           waitTrip(null); clearRoute();
           var p = q('rpanel'); p.innerHTML = '';
-          add(p, 'b', 'أنت غير متصل');
-          add(p, 'div', 'اضغط "غير متصل" فوق لتصير متصل وتستلم طلبات', 'rcard');
+          state(p, 'إنت غير متصل', 'ما بتوصلك طلبات لحد ما تتصل.', 1);
+          var go = add(p, 'button', 'ابدأ استقبال الطلبات', 'big'); go.type = 'button'; go.style.cssText = 'padding:14px;margin-top:14px'; go.onclick = function () { q('ronline').click(); };
         };
       } else if (!data) {
         var o = await withTimeout(sb.rpc('available_orders', { p_lat: me ? me[0] : null, p_lng: me ? me[1] : null }), 15000);
@@ -594,7 +619,7 @@ window.rideHome = async function (sb, driver) {
       if (sign !== shown) { shown = sign; render(data); map.invalidateSize(); }
       else if (isList) data.forEach(function (o) {
         var e = o.km != null && document.querySelector('[data-oid="' + o.id + '"] .rdist');
-        if (e) e.textContent = '🚗 الزبون بعيد عنك ' + distTxt(o.km);
+        if (e) e.textContent = 'الزبون بعيد عنك ' + distTxt(o.km);
       });
     } catch (e) {
       if (isNet(e)) {
@@ -611,8 +636,8 @@ window.rideHome = async function (sb, driver) {
     } finally {
       busy = false;
       // وقت الرحلة زر "أماكن الطلبات" بيختفي (كان يغطي على السيارة والطريق)
-      heatBtn.style.display = curTrip ? 'none' : '';
-      if (curTrip && heat) { map.removeLayer(heat); heat = null; heatBtn.style.background = '#121614'; }
+      tools.style.display = curTrip ? 'none' : '';
+      if (curTrip && heat) { map.removeLayer(heat); heat = null; heatBtn.className = ''; }
     }
   }
   refresh();
