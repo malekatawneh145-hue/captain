@@ -17,7 +17,7 @@ window.rideHome = async function (sb, driver) {
     '#ride{--bg:#F4F7F5;--card:#fff;--card2:#F4F7F5;--line:#E1E9E4;--ink:#1A2B21;--muted:#5B6B62;--brand:#0B5D2E;--gold:#0B5D2E;--ok:#12A150}' +
     '#ride{position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;font-family:Cairo,sans-serif}' +
     '#rtop{display:none}' +
-    '#rmap{flex:1;min-height:0;background:#EEF1EF}' +
+    '#rmap{flex:1;min-height:0;background:#EEF1EF;position:relative}#rmapc{position:absolute!important;inset:0}#rmapc .maplibregl-canvas{outline:none}#rattr{position:absolute;right:12px;bottom:24px;font:9px/1 sans-serif;color:rgba(0,0,0,.45);direction:ltr}' +
     '#ride.trip #rfoot{display:none}#ride.trip #rpanel{padding-bottom:calc(16px + env(safe-area-inset-bottom))}#rpanel{padding:16px 16px 14px;max-height:58%;overflow:auto;position:relative;z-index:601;margin-top:-22px;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -4px 20px rgba(16,40,26,.12)}' +
     '#ride button,#ride a.b{width:auto;margin:0;border:0;border-radius:14px;padding:10px 14px;background:var(--card2);color:var(--ink);font:700 15px Cairo,sans-serif;text-decoration:none;display:inline-flex;align-items:center;gap:6px}' +
     // زر الاتصال تحت، قريب من الإبهام. وقت الرحلة بيختفي
@@ -27,7 +27,8 @@ window.rideHome = async function (sb, driver) {
     '#rtools{position:absolute;left:12px;right:12px;bottom:34px;z-index:500;display:flex;gap:8px;align-items:center;direction:rtl}' +
     '#ride #rtools button{min-height:44px;padding:0 14px;border-radius:999px;background:#fff;color:#1A2B21;font-size:14px;box-shadow:0 2px 10px rgba(16,40,26,.18)}#rtools svg{width:18px;height:18px;flex:none;stroke:#0B5D2E;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
     '#ride #rtools #rme{width:44px;padding:0;justify-content:center;margin-inline-start:auto}#ride #rtools #rheat.on{background:#0B5D2E;color:#fff}#rheat.on svg{stroke:#fff}' +
-    '#rmap .leaflet-bottom{margin-bottom:20px}' +
+    // البوصلة: الإبرة الحمرا عالشمال
+    '#ride #rcomp{position:absolute;top:calc(8px + env(safe-area-inset-top));left:12px;z-index:500;width:48px;height:48px;padding:0;justify-content:center;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(16,40,26,.18)}html[dir=ltr] #ride #rcomp{left:auto;right:12px}#rcomp svg{width:32px;height:32px}#ride #rcomp.on{background:#0B5D2E}#rcomp .s{fill:#B9C4BE}#ride #rcomp.on .s{fill:#fff}' +
     '.carIc>div{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(11,93,46,.13)}.carIc .dir{position:relative;width:64px;height:64px;display:grid;place-items:center;transition:transform .25s linear}.carIc .dir>svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}.carIc .dir>i{display:none;position:absolute;top:-13px;left:50%;margin-left:-9px;border:9px solid transparent;border-top:0;border-bottom:13px solid #12A150}.carIc .dir.known>i{display:block}@media (prefers-reduced-motion:reduce){.carIc .dir{transition:none}}' +
     '.rwait{display:flex;align-items:center;gap:14px}.rwait>span{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(18,161,80,.12);display:grid;place-items:center}.rwait>span:before{content:"";width:12px;height:12px;border-radius:50%;background:#12A150;animation:rpulse 1.8s ease-out infinite}' +
     '.rwait.off>span{background:#EDF0EE}.rwait.off>span:before{background:#98A39D;animation:none}@keyframes rpulse{0%{box-shadow:0 0 0 0 rgba(18,161,80,.45)}100%{box-shadow:0 0 0 16px rgba(18,161,80,0)}}@media (prefers-reduced-motion:reduce){.rwait>span:before{animation:none}}' +
@@ -50,7 +51,7 @@ window.rideHome = async function (sb, driver) {
     '#ride a.wa{background:#1FA855;color:#fff}' +
     '</style>' +
     '<div id="rtop"><b id="rname"></b><button id="rout">تسجيل الخروج</button></div>' +
-    '<div id="rmap"></div><div id="rpanel">جاري التحميل...</div><div id="rfoot"><button type="button" id="ronline"></button></div>';
+    '<div id="rmap"><div id="rmapc"></div></div><div id="rpanel">جاري التحميل...</div><div id="rfoot"><button type="button" id="ronline"></button></div>';
   document.body.appendChild(root);
   var q = function (id) { return document.getElementById(id); };
   q('rname').textContent = 'أهلاً ' + (driver.first_name || driver.name || '') + ' 🚕';
@@ -157,14 +158,12 @@ window.rideHome = async function (sb, driver) {
     location.reload();
   };
 
-  try {
-    await load('link', { rel: 'stylesheet', href: 'vendor/leaflet.css' });
-    await load('script', { src: 'vendor/leaflet.js' });
-  } catch (e) {
+  try { await load('script', { src: 'map.js?v=5' }); } catch (e) {
     q('rpanel').textContent = 'ما تحملت الخريطة، افحص النت وحدّث الصفحة';
     return;
   }
-  map = L.map('rmap', { zoomControl: false }).fitBounds([[32.3, 35.6], [37.35, 42.4]]);
+  map = capMap(q('rmapc'), load);
+  setTimeout(function () { capLeaflet(load).catch(function () {}); }, 6000);
   // تنبيه قبل ما تنتهي الرخصة أو أوراق السيارة (مرة باليوم)
   sb.rpc('my_car').then(function (r) {
     var c = r.data || {}, msgs = [];
@@ -181,32 +180,51 @@ window.rideHome = async function (sb, driver) {
   heatBtn.id = 'rheat'; heatBtn.type = 'button'; heatBtn.innerHTML = ico('<path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>');
   add(heatBtn, 'span', 'أماكن الطلبات');
   heatBtn.setAttribute('aria-label', 'عرض أماكن الطلبات الكثيرة على الخريطة');
-  var tools = add(q('rmap'), 'div'); tools.id = 'rtools'; tools.appendChild(heatBtn); L.DomEvent.disableClickPropagation(tools);
+  var tools = add(q('rmap'), 'div'); tools.id = 'rtools'; tools.appendChild(heatBtn);
+  add(q('rmap'), 'div', '© OpenStreetMap').id = 'rattr';
   var meBtn = add(tools, 'button'); meBtn.id = 'rme'; meBtn.type = 'button'; meBtn.setAttribute('aria-label', 'رجّعني لموقعي');
   meBtn.innerHTML = ico('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>');
   meBtn.onclick = function () { if (me) map.setView(me, 16); };
+  // البوصلة. الخريطة ملفوفة: كبسة بترجّعها للشمال. الخريطة عالشمال: كبسة بتخلّيها تلفّ مع اتجاه السيارة (الطريق اللي قدامه لفوق)
+  var follow = false, comp = add(q('rmap'), 'button'); comp.id = 'rcomp'; comp.type = 'button'; comp.setAttribute('aria-label', 'بوصلة');
+  comp.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l5 13H11z" fill="#E5322D"/><path class="s" d="M16 29l5-13H11z"/></svg>';
+  function setFollow(on) { follow = on; comp.className = on ? 'on' : ''; }
+  comp.onclick = function () {
+    if (!map.canRotate) return showBill('هالموبايل ما بيدعم لفّ الخريطة. الشمال دايماً لفوق.');
+    if (follow || Math.abs(map.bearing()) > 1) { setFollow(false); map.ease({ bearing: 0 }); return; }
+    if (dirNow == null || !me) return showBill('لسا ما عرفنا اتجاهك. امشي شوي وجرّب كمان مرة.\nوفيك تلفّ الخريطة بإصبعينك، وهالزر بيرجّعها للشمال.');
+    setFollow(true); map.ease({ bearing: dirNow, center: me });
+  };
+  map.onRotate(function (user) {
+    if (user && follow) setFollow(false); // لفّها أو حرّكها بإيده
+    comp.firstChild.style.transform = 'rotate(' + -map.bearing() + 'deg)';
+    paintDir(true);
+  });
   heatBtn.onclick = async function () {
-    if (heat) { map.removeLayer(heat); heat = null; heatBtn.className = ''; return; }
+    if (heat) { map.remove(heat); heat = null; heatBtn.className = ''; return; }
     var r = await sb.rpc('demand_points');
     if (r.error || !r.data) return showBill('ما قدرنا نجيب أماكن الطلبات');
     if (!r.data.length) return showBill('لسا ما في طلبات كفاية لنرسم الخريطة');
     var mx = r.data[0].n;
-    heat = L.layerGroup(r.data.map(function (p) {
-      return L.circle([+p.lat, +p.lng], { radius: 120 + 280 * p.n / mx, stroke: false, fillColor: '#3DDC84', fillOpacity: 0.15 + 0.45 * p.n / mx, interactive: false });
-    })).addTo(map);
+    heat = map.circles(r.data.map(function (p) { return [+p.lat, +p.lng, 120 + 280 * p.n / mx, 0.15 + 0.45 * p.n / mx]; }));
     heatBtn.className = 'on';
   };
-  load('script', { src: 'map.js?v=4' }).then(function () { niceMap(map, load); });
 
   // سيارة من فوق (نفس رسمة تطبيق الزبون، بالأخضر)
   var CAR = '<svg width="24" height="42" viewBox="0 0 24 42"><rect x="3" y="2" width="18" height="38" rx="7" fill="#0B5D2E" stroke="#fff" stroke-width="2"/><path d="M5.5 13C6 9 18 9 18.5 13l-1 6h-11z" fill="#DCEBE2"/><rect x="6.5" y="19.5" width="11" height="10" rx="2" fill="#12A150"/><path d="M6.5 30h11l.7 4C18 36 6 36 5.8 34z" fill="#DCEBE2"/></svg>';
   // اتجاه السيارة على الخريطة
   var gpsDirAt = 0, dirNow = null, cmp = null, cmpAt = 0;
   function turn(h) {
-    var el = meMark && meMark.getElement(), d = el && el.querySelector('.dir'); if (!d) return;
+    if (!meMark) return;
     // من أقرب جهة (من 350 لـ 10 بتلف 20 درجة، مش 340)
     dirNow = dirNow == null ? h : dirNow + ((h - dirNow) % 360 + 540) % 360 - 180;
-    d.classList.add('known'); d.style.transform = 'rotate(' + Math.round(dirNow) + 'deg)';
+    if (follow) map.ease({ bearing: dirNow, center: me });
+    paintDir(false);
+  }
+  // السيارة بتلفّ بالنسبة للخريطة. now: الخريطة عم تلفّ، بدون حركة ناعمة حتى ما تتأخر عنها
+  function paintDir(now) {
+    var d = meMark && meMark.el.querySelector('.dir'); if (!d || dirNow == null) return;
+    d.classList.add('known'); d.style.transition = now ? 'none' : ''; d.style.transform = 'rotate(' + Math.round(dirNow - map.bearing()) + 'deg)';
   }
   // بوصلة الموبايل: وهو نايم من alpha، وهو واقف بالحامل من الجهة اللي ورا الشاشة (معادلة W3C)
   function heading(e) {
@@ -234,8 +252,10 @@ window.rideHome = async function (sb, driver) {
   onCaptainPos(function (p) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
-      if (!meMark) meMark = L.marker(me, { title: 'موقعك', keyboard: false, icon: L.divIcon({ className: 'carIc', html: '<div><div class=dir><i></i>' + CAR + '</div></div>', iconSize: [64, 64], iconAnchor: [32, 32] }) }).addTo(map);
+      window.myLatLng = me; // radius.js
+      if (!meMark) meMark = map.mark(me, '<div class=carIc><div><div class=dir><i></i>' + CAR + '</div></div></div>', 64, 64, 32, 32);
       else meMark.setLatLng(me);
+      if (follow) map.ease({ center: me });
       // ماشي: الاتجاه من الـ GPS (أدق). واقف: من بوصلة الموبايل
       var hd = p.coords.heading;
       if (hd != null && !isNaN(hd) && p.coords.speed > 1.5) { gpsDirAt = Date.now(); turn(hd); }
@@ -271,8 +291,7 @@ window.rideHome = async function (sb, driver) {
     var d = add(w, 'div'); add(d, 'b', t).style.cssText = 'display:block;font-size:18px'; add(d, 'div', sub, 'rmut');
   }
   function clearRoute() {
-    if (goalMark) map.removeLayer(goalMark);
-    if (line) map.removeLayer(line);
+    map.remove(goalMark); map.remove(line);
     goalMark = line = routed = null;
   }
 
@@ -281,10 +300,9 @@ window.rideHome = async function (sb, driver) {
     if (routed === key) return;
     clearRoute();
     routed = key;
-    goalMark = L.marker(goal, { icon: L.divIcon({ className: '', iconSize: [30, 40], iconAnchor: [15, 40],
-      html: '<svg width="30" height="40" viewBox="0 0 28 38"><path d="M14 1C7.4 1 2 6.4 2 13c0 9.2 12 24 12 24s12-14.8 12-24C26 6.4 20.6 1 14 1z" fill="#12A150" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg>' }) }).addTo(map);
+    goalMark = map.mark(goal, '<svg width="30" height="40" viewBox="0 0 28 38"><path d="M14 1C7.4 1 2 6.4 2 13c0 9.2 12 24 12 24s12-14.8 12-24C26 6.4 20.6 1 14 1z" fill="#12A150" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg>', 30, 40, 15, 40);
     if (!me) { map.setView(goal, 15); routed = null; return; }
-    var pts = [me, goal], km = map.distance(me, goal) / 1000, min = null;
+    var pts = [me, goal], km = kmTo(me, goal), min = null;
     try {
       var j = await (await fetch('https://router.project-osrm.org/route/v1/driving/' +
         me[1] + ',' + me[0] + ';' + goal[1] + ',' + goal[0] + '?overview=full&geometries=geojson')).json();
@@ -293,9 +311,9 @@ window.rideHome = async function (sb, driver) {
       min = Math.ceil(j.routes[0].duration / 60);
     } catch (e) {}
     if (routed !== key) return;
-    if (line) map.removeLayer(line);
-    line = L.polyline(pts, { color: '#12A150', weight: 5 }).addTo(map);
-    map.fitBounds(line.getBounds(), { paddingTopLeft: [30, 64], paddingBottomRight: [30, 40], maxZoom: 17 });
+    map.remove(line);
+    line = map.line(pts);
+    map.fit(pts);
     if (q('rkm')) q('rkm').textContent = km.toFixed(1) + ' كم';
     if (q('rmin')) q('rmin').textContent = min === null ? '-' : (window.fmtMin ? fmtMin(min, min >= 60) : min + ' دقيقة');
   }
@@ -645,7 +663,7 @@ window.rideHome = async function (sb, driver) {
       // قائمة الطلبات: المسافة لحالها ما بتعيد رسم الكروت (كانت تنرسم تحت الإصبع كل ما يتحرك الكابتن)
       var isList = render === showOrders;
       var sign = isList ? 'L' + JSON.stringify(data.map(function (o) { var c = Object.assign({}, o); delete c.km; return c; })) : JSON.stringify(data);
-      if (sign !== shown) { shown = sign; render(data); map.invalidateSize(); }
+      if (sign !== shown) { shown = sign; render(data); map.resize(); }
       else if (isList) data.forEach(function (o) {
         var e = o.km != null && document.querySelector('[data-oid="' + o.id + '"] .rdist');
         if (e) e.textContent = 'الزبون بعيد عنك ' + distTxt(o.km);
@@ -665,8 +683,8 @@ window.rideHome = async function (sb, driver) {
     } finally {
       busy = false;
       // وقت الرحلة زر "أماكن الطلبات" بيختفي (كان يغطي على السيارة والطريق)
-      tools.style.display = curTrip ? 'none' : ''; if ((root.className === 'trip') !== !!curTrip) { root.className = curTrip ? 'trip' : ''; if (map) map.invalidateSize(); }
-      if (curTrip && heat) { map.removeLayer(heat); heat = null; heatBtn.className = ''; }
+      tools.style.display = curTrip ? 'none' : ''; if ((root.className === 'trip') !== !!curTrip) { root.className = curTrip ? 'trip' : ''; if (map) map.resize(); }
+      if (curTrip && heat) { map.remove(heat); heat = null; heatBtn.className = ''; }
     }
   }
   refresh();
