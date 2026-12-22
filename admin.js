@@ -580,7 +580,7 @@ var PAGES = {
     function fld(label, el) { var l = h('label', label, 'mut', f); l.style.cssText = 'display:block;margin-top:8px'; f.appendChild(el); return el; }
     var code = fld('الكود (حروف إنجليزي وأرقام)', document.createElement('input')); code.placeholder = 'مثلاً EID2027'; code.style.textTransform = 'uppercase'; code.dir = 'ltr';
     var tg = fld('لمين', document.createElement('select'));
-    [['customer', 'خصم رحلة للزبون'], ['customer_balance', 'رصيد للزبون 💰'], ['captain', 'رصيد للكابتن']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; tg.appendChild(op); });
+    [['customer', 'للزبون'], ['captain', 'للكابتن']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; tg.appendChild(op); });
     var kd = fld('نوع الخصم', document.createElement('select'));
     [['percent', 'نسبة %'], ['amount', 'مبلغ ثابت']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; kd.appendChild(op); });
     var val = fld('القيمة', document.createElement('input')); val.type = 'number'; val.min = '1'; val.inputMode = 'numeric';
@@ -589,7 +589,7 @@ var PAGES = {
     var pp = fld('كم مرة لكل شخص', document.createElement('input')); pp.type = 'number'; pp.min = '1'; pp.value = '1';
     var ex = fld('بينتهي بتاريخ (اختياري)', document.createElement('input')); ex.type = 'date';
     var nt = fld('ملاحظة (اختياري)', document.createElement('input'));
-    function sync() { var amtOnly = tg.value === 'captain' || tg.value === 'customer_balance'; if (amtOnly) kd.value = 'amount'; kd.disabled = amtOnly; mx.parentNode && (mx.previousSibling.style.display = mx.style.display = (kd.value === 'percent') ? '' : 'none'); }
+    function sync() { var cap = tg.value === 'captain'; if (cap) kd.value = 'amount'; kd.disabled = cap; mx.parentNode && (mx.previousSibling.style.display = mx.style.display = (kd.value === 'percent') ? '' : 'none'); }
     tg.onchange = sync; kd.onchange = sync; sync();
     var sv = h('button', 'حفظ الكود', 'p', f); sv.style.marginTop = '12px';
     sv.onclick = async function () {
@@ -613,8 +613,8 @@ var PAGES = {
       var b = h('b', p.code, null, top); b.style.direction = 'ltr';
       h('span', p.active ? 'شغّال' : 'موقوف', 'tag ' + (p.active ? 't-finished' : 't-cancelled'), top);
       var v = p.percent ? p.percent + '%' + (p.max_discount ? ' (أقصى ' + money(p.max_discount) + ')' : '') : money(p.amount);
-      h('div', (p.target === 'captain' ? '🚕 للكابتن: رصيد ' : p.target === 'customer_balance' ? '💰 رصيد للزبون: ' : '👤 للزبون: خصم ') + v, null, c);
-      h('div', 'انستعمل ' + p.uses + (p.max_uses ? ' من ' + p.max_uses : '') + ' مرة · ' + (p.target === 'customer' ? 'خصم انعطى: ' : 'رصيد انعطى: ') + money(p.given) +
+      h('div', (p.target === 'captain' ? '🚕 للكابتن: رصيد ' : '👤 للزبون: خصم ') + v, null, c);
+      h('div', 'انستعمل ' + p.uses + (p.max_uses ? ' من ' + p.max_uses : '') + ' مرة · ' + (p.target === 'captain' ? 'رصيد انعطى: ' : 'خصم انعطى: ') + money(p.given) +
         ' · ' + p.per_customer + ' مرة للشخص' + (p.expires_at ? ' · بينتهي ' + fmtDay(p.expires_at) : '') + (p.note ? ' · ' + p.note : ''), 'mut', c);
       var row = h('div', null, 'row', c); row.style.gap = '8px';
       h('button', p.active ? 'إيقاف' : 'تشغيل', 'sm ' + (p.active ? 'no' : 'ok'), row).onclick = async function () {
@@ -734,13 +734,6 @@ var PAGES = {
         p_commission_percent: Number(pct.value) || 0, p_support_phone: ph.value.trim()
       });
       if (!r.error) r = await sb.rpc('admin_set_wallet_limit', { p_max_debt: wl.value.trim() === '' ? null : Math.max(0, Number(wl.value) || 0) });
-      if (!r.error) r = await sb.rpc('admin_set_invite_text', { p_text: itx.value });
-      if (!r.error) r = await sb.rpc('admin_set_invite_rewards', {
-        p_text: rtx.value, p_type: rty.value,
-        p_percent: rty.value === 'percent' ? (Number(rpct.value) || 0) : null,
-        p_amount: rty.value === 'amount' ? (Number(ramt.value) || 0) : null,
-        p_max: rty.value === 'percent' ? (Number(rmax.value) || null) : null
-      });
       save.disabled = false;
       msg.textContent = r.error ? (r.error.message.indexOf('bad_value') > -1 ? 'في رقم غلط (لازم موجب، والعمولة أقل من 50%)' : r.error.message) : 'انحفظ ✅' + (!ph.value.trim() && c.support_phone ? ' (رقم خدمة العملاء ما انمسح، ضلّ ' + c.support_phone + '. لتغيّره اكتب الجديد)' : '');
     };

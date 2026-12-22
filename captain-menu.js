@@ -103,7 +103,7 @@
 
   function sb() { return window._sb; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function money(n) { return (Math.round(Number(n || 0))).toLocaleString('en'); }
+  function money(n) { return String(Math.round(Number(n || 0))); }
 
   function start() {
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
