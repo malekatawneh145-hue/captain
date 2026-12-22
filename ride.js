@@ -29,7 +29,7 @@ window.rideHome = async function (sb, driver) {
     '#ride #rtools #rme{width:44px;padding:0;justify-content:center;margin-inline-start:auto}#ride #rtools #rheat.on{background:#0B5D2E;color:#fff}#rheat.on svg{stroke:#fff}' +
     // البوصلة: فوق زر موقعي (وقت الرحلة بتنزل مكانه). الإبرة الحمرا عالشمال
     '#ride #rcomp{position:absolute;bottom:88px;left:12px;z-index:500;width:44px;height:44px;padding:0;justify-content:center;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(16,40,26,.18)}#ride.trip #rcomp{bottom:34px}#rcomp svg{width:30px;height:30px}#ride #rcomp.on{background:#0B5D2E}#rcomp .s{fill:#B9C4BE}#ride #rcomp.on .s{fill:#fff}' +
-    '.carIc>div{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(11,93,46,.13)}.carIc .dir{position:relative;width:64px;height:64px;display:grid;place-items:center;transition:transform .25s linear}.carIc .dir>svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}.carIc .dir>i{display:none;position:absolute;top:-13px;left:50%;margin-left:-9px;border:9px solid transparent;border-top:0;border-bottom:13px solid #12A150}.carIc .dir.known>i{display:block}@media (prefers-reduced-motion:reduce){.carIc .dir{transition:none}}' +
+    '.carIc>div{position:relative;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(11,93,46,.13)}.carIc .dir{position:relative;width:64px;height:64px;display:grid;place-items:center;transition:transform .25s linear}.carIc .dir>svg{filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}@media (prefers-reduced-motion:reduce){.carIc .dir{transition:none}}' +
     '.rwait{display:flex;align-items:center;gap:14px}.rwait>span{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(18,161,80,.12);display:grid;place-items:center}.rwait>span:before{content:"";width:12px;height:12px;border-radius:50%;background:#12A150;animation:rpulse 1.8s ease-out infinite}' +
     '.rwait.off>span{background:#EDF0EE}.rwait.off>span:before{background:#98A39D;animation:none}@keyframes rpulse{0%{box-shadow:0 0 0 0 rgba(18,161,80,.45)}100%{box-shadow:0 0 0 16px rgba(18,161,80,0)}}@media (prefers-reduced-motion:reduce){.rwait>span:before{animation:none}}' +
     '#ride button.big{width:100%;justify-content:center;background:var(--brand);color:#fff;padding:18px;margin-top:12px;font-size:18px}' +
@@ -211,7 +211,7 @@ window.rideHome = async function (sb, driver) {
   };
 
   // سيارة من فوق (نفس رسمة تطبيق الزبون، بالأخضر)
-  var CAR = '<svg width="24" height="42" viewBox="0 0 24 42"><rect x="3" y="2" width="18" height="38" rx="7" fill="#0B5D2E" stroke="#fff" stroke-width="2"/><path d="M5.5 13C6 9 18 9 18.5 13l-1 6h-11z" fill="#DCEBE2"/><rect x="6.5" y="19.5" width="11" height="10" rx="2" fill="#12A150"/><path d="M6.5 30h11l.7 4C18 36 6 36 5.8 34z" fill="#DCEBE2"/></svg>';
+  var CAR = '<svg width="24" height="42" viewBox="0 0 24 42"><rect x="3" y="2" width="18" height="38" rx="7" fill="#0B5D2E" stroke="#fff" stroke-width="2"/><path d="M6 5.6q2-1.8 4-1.9M18 5.6q-2-1.8-4-1.9" stroke="#FFD84D" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M5.5 13C6 9 18 9 18.5 13l-1 6h-11z" fill="#DCEBE2"/><rect x="6.5" y="19.5" width="11" height="10" rx="2" fill="#12A150"/><path d="M6.5 30h11l.7 4C18 36 6 36 5.8 34z" fill="#DCEBE2"/></svg>';
   // اتجاه السيارة على الخريطة
   var gpsDirAt = 0, dirNow = null, cmp = null, cmpAt = 0;
   function turn(h) {
@@ -224,7 +224,7 @@ window.rideHome = async function (sb, driver) {
   // السيارة بتلفّ بالنسبة للخريطة. now: الخريطة عم تلفّ، بدون حركة ناعمة حتى ما تتأخر عنها
   function paintDir(now) {
     var d = meMark && meMark.el.querySelector('.dir'); if (!d || dirNow == null) return;
-    d.classList.add('known'); d.style.transition = now ? 'none' : ''; d.style.transform = 'rotate(' + Math.round(dirNow - map.bearing()) + 'deg)';
+    d.style.transition = now ? 'none' : ''; d.style.transform = 'rotate(' + Math.round(dirNow - map.bearing()) + 'deg)';
   }
   // بوصلة الموبايل: وهو نايم من alpha، وهو واقف بالحامل من الجهة اللي ورا الشاشة (معادلة W3C)
   function heading(e) {
@@ -253,7 +253,7 @@ window.rideHome = async function (sb, driver) {
       var first = !me;
       me = [p.coords.latitude, p.coords.longitude];
       window.myLatLng = me; // radius.js
-      if (!meMark) meMark = map.mark(me, '<div class=carIc><div><div class=dir><i></i>' + CAR + '</div></div></div>', 64, 64, 32, 32);
+      if (!meMark) meMark = map.mark(me, '<div class=carIc><div><div class=dir>' + CAR + '</div></div></div>', 64, 64, 32, 32);
       else meMark.setLatLng(me);
       if (follow) map.ease({ center: me });
       // ماشي: الاتجاه من الـ GPS (أدق). واقف: من بوصلة الموبايل
