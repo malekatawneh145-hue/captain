@@ -112,11 +112,12 @@ window.rideHome = async function (sb, driver) {
   // الزر بيبيّن الحالة الحقيقية: متصل بس إذا السيرفر سجّلها (srvOn)
   var srvOn = null;
   function goOnline() {
-    return sb.rpc('set_my_online', { p_online: online }).then(function (r) { srvOn = !r.error; paintOnline(); }, function () { srvOn = false; paintOnline(); });
+    function done(ok) { var ch = (srvOn === false) !== !ok; srvOn = ok; paintOnline(); if (ch && map) { shown = null; refresh(); } }
+    return sb.rpc('set_my_online', { p_online: online }).then(function (r) { done(!r.error); }, function () { done(false); });
   }
   function paintOnline() {
     var b = q('ronline'), bad = online && srvOn === false;
-    b.className = !online ? '' : bad ? 'bad' : 'on'; b.textContent = !online ? 'ابدأ استقبال الطلبات' : bad ? 'مش واصل، اكبس لتعيد' : 'وقّف استقبال الطلبات';
+    b.className = !online ? '' : bad ? 'bad' : 'on'; b.textContent = !online ? 'ابدأ استقبال الطلبات' : bad ? 'جرّب الاتصال كمان مرة' : 'وقّف استقبال الطلبات';
   }
   paintOnline();
   goOnline();
@@ -505,6 +506,7 @@ window.rideHome = async function (sb, driver) {
     p.innerHTML = '';
     clearRoute();
     if (list.length || !me) add(p, 'b', list.length ? 'طلبات قريبة منك (' + list.length + ')' : window.capGpsErr === 1 ? 'ما رح توصلك طلبات هلأ' : 'بانتظار طلبات قريبة', 'rh');
+    else if (srvOn === false) state(p, 'ما في اتصال', 'النت ضعيف أو مقطوع. ما رح توصلك طلبات لحد ما يرجع.', 1);
     else state(p, 'إنت متصل', 'بانتظار طلبات قريبة، ورح يرن أول ما يجيك طلب.');
     if (!me) {
       // بدون موقع ما بيوصل الكابتن ولا طلب (الطلبات بتروح للأقرب): تنبيه واضح وزر محاولة
