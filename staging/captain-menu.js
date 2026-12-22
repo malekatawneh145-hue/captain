@@ -90,7 +90,7 @@
 
   function sb() { return window._sb; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-  function money(n) { return String(Math.round(Number(n || 0))); }
+  function money(n) { return (Math.round(Number(n || 0))).toLocaleString('en'); }
 
   function start() {
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -173,36 +173,7 @@
           '<label>رقم الهاتف</label><input type="tel" id="cmP" value="' + esc((cap.drv && cap.drv.phone) || cap.phone) + '">' +
           (cap.is_approved ? '<div class="mut" style="margin-top:6px">تغيير الاسم أو الرقم بيرجّع حسابك للمراجعة لحتى توافق الإدارة.</div>' : '') +
           '<label>الإيميل</label><input type="email" id="cmE" value="' + esc(cap.email) + '">' +
-          '<button class="act gold" id="cmSave">حفظ</button>' +
-          '<div class="card" style="margin-top:14px"><b>تغيير كلمة السر</b>' +
-          '<label>كلمة السر القديمة</label><input type="password" id="cmPwOld" autocomplete="current-password">' +
-          '<label>كلمة السر الجديدة (8 أحرف على الأقل)</label><input type="password" id="cmPwNew" autocomplete="new-password">' +
-          '<label>تأكيد كلمة السر الجديدة</label><input type="password" id="cmPwNew2" autocomplete="new-password">' +
-          '<button class="act gold" id="cmPwSave">تغيير كلمة السر</button></div>');
-        $('#cmPwSave').onclick = async function () {
-          var oldP = $('#cmPwOld').value, newP = $('#cmPwNew').value, newP2 = $('#cmPwNew2').value;
-          if (!oldP) return say('اكتب كلمة السر القديمة');
-          if (newP.length < 8) return say('كلمة السر الجديدة لازم 8 أحرف على الأقل');
-          if (newP !== newP2) return say('كلمتا السر غير متطابقتين');
-          if (newP === oldP) return say('كلمة السر الجديدة لازم تكون غير القديمة');
-          var btn = this; btn.disabled = true; btn.textContent = 'عم يتغيّر…';
-          try {
-            var chk = await sb().auth.signInWithPassword({ email: cap.email, password: oldP });
-            if (chk.error) throw new Error('old_wrong');
-            var up = await sb().auth.updateUser({ password: newP });
-            if (up.error && /reauthenticat|nonce/i.test(up.error.message || '')) {
-              await sb().auth.reauthenticate();
-              var code = window.ylPrompt ? await ylPrompt('بعتنالك رمز على إيميلك لتأكيد تغيير كلمة السر. اكتبه هون:') : null;
-              if (!code) throw new Error('no_code');
-              up = await sb().auth.updateUser({ password: newP, nonce: String(code).trim() });
-            }
-            if (up.error) throw up.error;
-            $('#cmPwOld').value = $('#cmPwNew').value = $('#cmPwNew2').value = '';
-            say('تم تغيير كلمة السر ✅');
-          } catch (e) {
-            say(e.message === 'old_wrong' ? 'كلمة السر القديمة غلط' : e.message === 'no_code' ? 'ما انتغيّرت' : (window.ylErr ? ylErr(e) : 'ما قدرنا نغيّر كلمة السر'));
-          } finally { btn.disabled = false; btn.textContent = 'تغيير كلمة السر'; }
-        };
+          '<button class="act gold" id="cmSave">حفظ</button>');
         $('#cmSave').onclick = async function () {
           try {
             var up = { full_name: $('#cmN').value.trim(), phone: $('#cmP').value.trim(), email: $('#cmE').value.trim() };
@@ -276,8 +247,9 @@
         openPanel('المحفظة', '<div class="mut">جاري التحميل...</div>');
         await load();
         var r = await sb().from('wallet_transactions').select('amount,type,note,created_at').eq('captain_id', uid).order('created_at', { ascending: false }).limit(30);
-        var tl = { topup: 'شحن رصيد', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة', captain_promo: 'كود خصم 🎁' };
+        var tl = { topup: 'دفعة للمكتب', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'فرق كود خصم زبون', adjust: 'تصحيح من الإدارة', captain_promo: 'كود خصم 🎁' };
         pb.innerHTML = '<div class="mut">الرصيد الحالي</div><div class="big">' + money(bal) + '</div>' +
+          '<div class="mut" style="font-size:12px;margin:-4px 0 12px">كل المبالغ بالليرة السورية الجديدة</div>' +
           '<div class="card"><label style="margin-top:0">عندك كود من الإدارة؟</label><input type="text" id="cmPc" placeholder="اكتب الكود" dir="ltr" style="text-transform:uppercase">' +
           '<button class="act gold" id="cmPcGo">فعّل الكود</button></div>' +
           ((r.data || []).map(function (t) {
@@ -334,76 +306,22 @@
         });
       },
       profit: async function () {
-        openPanel('الأرباح', '<div class="mut">جاري التحميل…</div>');
-        var period = 'day';
-        async function render() {
-          pb.innerHTML = '<div class="mut">جاري التحميل…</div>';
-          var r = await sb().rpc('my_earnings_full', { p_period: period });
-          if (r.error) { pb.innerHTML = '<div class="mut">ما قدرنا نجيب الأرباح: ' + esc(r.error.message) + '</div>'; return; }
-          var e = r.data || {}, orders = e.orders || {}, inc = e.income || {}, wal = e.wallet || {}, chart = e.chart7 || [];
-          function pct(n, d) { d = +d || 0; if (!d) return '0%'; return Math.round(100 * (+n || 0) / d) + '%'; }
-          function fmtHrs(s) { s = +s || 0; var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? (h + ' س ' + m + ' د') : (m + ' د'); }
-          var mx = Math.max.apply(null, chart.map(function (d) { return +d.net || 0; }).concat([1]));
-          var bars = chart.slice().reverse().map(function (d) {
-            var h = Math.round(80 * (+d.net || 0) / mx);
-            return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">'
-              + '<div style="font:700 11px Cairo,sans-serif">' + money(+d.net || 0) + '</div>'
-              + '<div style="width:100%;height:84px;display:flex;align-items:flex-end;justify-content:center">'
-              + '<div style="width:60%;height:' + Math.max(2, h) + 'px;background:#12A150;border-radius:6px 6px 0 0"></div></div>'
-              + '<div class="mut" style="font-size:11px">' + esc(d.label || '') + '</div>'
-              + '<div class="mut" style="font-size:10px">' + (+d.trips || 0) + ' رحلة</div></div>';
-          }).join('');
-          var cashOwed = (+wal.balance || 0);
-          var owedLine = cashOwed < 0
-            ? '<b style="color:#e55">عليك للشركة ' + money(-cashOwed) + '</b>'
-            : (cashOwed > 0 ? '<b style="color:#12A150">إلك عند الشركة ' + money(cashOwed) + '</b>'
-                            : '<b>متوازن</b>');
-
-          pb.innerHTML =
-            '<div style="display:flex;gap:6px;margin-bottom:10px"><button class="act gold" id="pd" style="flex:1' + (period === 'day' ? '' : ';opacity:.5') + '">اليوم</button><button class="act gold" id="pw" style="flex:1' + (period === 'week' ? '' : ';opacity:.5') + '">هالأسبوع</button></div>'
-
-            + '<div class="card"><b>رسم بياني (آخر 7 أيام) · الصافي اليومي</b>'
-            + '<div style="display:flex;gap:4px;margin-top:10px;align-items:flex-end">' + bars + '</div></div>'
-
-            + '<div class="card"><b>الإحصائيات</b>'
-            + '<div class="row"><span>الوقت أونلاين</span><b>' + fmtHrs(e.online_seconds) + '</b></div>'
-            + '<div class="row"><span>الطلبات اللي وصلتك</span><b>' + (+orders.shown || 0) + '</b></div>'
-            + '<div class="row"><span>قبلتها</span><b>' + (+orders.accepted || 0) + ' <span class="mut">(' + pct(orders.accepted, orders.shown) + ')</span></b></div>'
-            + '<div class="row"><span>كمّلتها</span><b>' + (+orders.completed || 0) + '</b></div>'
-            + '<div class="row"><span>تجاهلتها / ما ردّيت</span><b>' + (+orders.ignored || 0) + '</b></div>'
-            + '<div class="row"><span>انلغت</span><b>' + (+orders.cancelled || 0) + '</b></div></div>'
-
-            + '<div class="card"><b>دخل الرحلات</b>'
-            + '<div class="row"><span>مجموع الأجرة</span><b>' + money(inc.fare) + '</b></div>'
-            + '<div class="row"><span>منها أجرة وقت</span><b>' + money(inc.wait) + '</b></div>'
-            + '<div class="row"><span>خصم الزبون (برجعلك كتعويض بالمحفظة)</span><b>' + money(inc.discount) + '</b></div>'
-            + '<div class="row"><span>العمولة</span><b>−' + money(inc.commission) + '</b></div>'
-            + '<div class="row" style="border:0;font-size:17px"><span><b>الصافي</b></span><b style="color:#12A150">' + money(inc.net) + '</b></div>'
-            + '<div class="mut" style="font-size:12px;margin-top:6px">الصافي = مجموع الأجرة − العمولة. الخصم بينرجعلك بشكل تعويض بالمحفظة، وأجرة الوقت موجودة أصلاً داخل مجموع الأجرة.</div></div>'
-
-            + '<div class="card"><b>حسابك مع الشركة</b>'
-            + '<div class="row"><span>كاش استلمته من الزبائن</span><b>' + money(wal.cash_received) + '</b></div>'
-            + '<div class="row"><span>انخصم (عمولة)</span><b>−' + money(wal.commission_deducted) + '</b></div>'
-            + '<div class="row"><span>انضاف (شحن/أكواد/تعويض)</span><b>+' + money(wal.credits_added) + '</b></div>'
-            + '<div class="row" style="border:0;font-size:17px"><span>الرصيد الحالي</span>' + owedLine + '</div></div>'
-
-            + '<div class="card" id="pw-log"><b>سجل المحفظة</b><div class="mut">جاري التحميل…</div></div>';
-
-          $('#pd').onclick = function () { period = 'day'; render(); };
-          $('#pw').onclick = function () { period = 'week'; render(); };
-
-          var wl = await sb().rpc('my_wallet_log', { p_limit: 50 });
-          var items = wl.data || [], tl = { topup: 'شحن', trip_fee: 'عمولة رحلة', referral_bonus: 'مكافأة دعوة', promo_refund: 'تعويض خصم زبون', adjust: 'تصحيح', captain_promo: 'كود خصم' };
-          var box = document.getElementById('pw-log'); if (!box) return;
-          box.innerHTML = '<b>سجل المحفظة</b>' + (items.length
-            ? items.map(function (t) {
-                var neg = (+t.amount) < 0;
-                return '<div class="row"><span>' + esc(tl[t.type] || t.type || '-') + '<div class="mut">' + new Date(t.created_at).toLocaleString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { dateStyle: 'short', timeStyle: 'short' }) + '</div></span>'
-                     + '<b style="color:' + (neg ? '#e55' : '#12A150') + '">' + (neg ? '−' : '+') + money(Math.abs(+t.amount)) + '</b></div>';
-              }).join('')
-            : '<div class="mut">ما في حركات لسا</div>');
-        }
-        render();
+        openPanel('الأرباح', '<div class="mut">جاري التحميل...</div>');
+        var r = await sb().rpc('my_earnings');
+        if (r.error) { pb.innerHTML = '<div class="mut">ما قدرنا نجيب الأرباح: ' + esc(r.error.message) + '</div>'; return; }
+        var e = r.data || {};
+        function box(t, s, c) { return '<div class="card"><div class="mut">' + t + '</div><div class="big" style="margin:4px 0">' + money(s) + '</div><div class="mut">' + (c || 0) + ' رحلة</div></div>'; }
+        pb.innerHTML = box('اليوم', e.today_sum, e.today_cnt) + box('آخر 7 أيام', e.week_sum, e.week_cnt) +
+          box('هالشهر', e.month_sum, e.month_cnt) + box('المجموع الكلي', e.all_sum, e.all_cnt);
+        // كشف الأسبوع: كل يوم لحال
+        var t = await sb().rpc('my_driver_trips'), days = {};
+        (t.data || []).forEach(function (x) {
+          if (x.status !== 'finished' || Date.now() - new Date(x.at) > 7 * 864e5) return;
+          var k = new Date(x.at).toLocaleDateString((window.ylLang === 'en' ? 'en-GB' : 'ar-SY-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'numeric' });
+          days[k] = days[k] || { n: 0, s: 0 }; days[k].n++; days[k].s += +x.price || 0;
+        });
+        var ks = Object.keys(days);
+        pb.innerHTML += '<div class="card"><b>كشف آخر 7 أيام</b>' + (ks.length ? ks.map(function (k) { return '<div class="row"><span>' + k + '<div class="mut">' + days[k].n + ' رحلة</div></span><b>' + money(days[k].s) + '</b></div>'; }).join('') : '<div class="mut">ما في رحلات منتهية بآخر أسبوع</div>') + '</div>';
       },
       complaint: function () {
         openPanel('شكوى أو مشكلة',

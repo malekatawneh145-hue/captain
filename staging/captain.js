@@ -20,8 +20,7 @@
     [/password should be at least|weak_password|password is too weak|weak password/i, 'كلمة السر ضعيفة، لازم 8 أحرف على الأقل'],
     [/same password|different from the old/i, 'كلمة السر الجديدة لازم تكون غير القديمة'],
     [/invalid.*email|email.*invalid|unable to validate email/i, 'الإيميل مش مكتوب صح'],
-    [/rate limit|too many|security purposes|seconds/i, 'حاول بعد 60 ثانية'],
-    [/email.*send|smtp|email.*not.*sent|provider/i, 'ما قدرنا نبعت الرمز هلأ، حاول بعد 60 ثانية'],
+    [/rate limit|too many|security purposes|seconds/i, 'محاولات كتير، استنى دقيقة وجرّب'],
     [/expired|invalid.*(otp|token)|token.*(expired|invalid)/i, 'الرمز غلط أو انتهت مدته'],
     [/network|fetch|failed to fetch|timeout/i, 'النت ضعيف أو مقطوع، جرّب كمان مرة'],
     [/signups not allowed|signup.*disabled/i, 'التسجيل موقّف هلأ، جرّب بعدين']];
@@ -102,43 +101,19 @@
 
   function forgot() {
     view('نسيت كلمة السر',
-      '<p style="text-align:center">اكتب إيميلك وبنبعتلك رمز</p>'
+      '<p style="text-align:center">اكتب إيميلك وبنبعتلك رابط</p>'
       + inp('e', 'الإيميل', 'email')
-      + '<button class="p" id="go">إرسال الرمز</button><button id="back">رجوع</button>');
+      + '<button class="p" id="go">إرسال الرابط</button><button id="back">رجوع</button>');
     $('back').onclick = login;
     $('go').onclick = async function () {
       var em = $('e').value.trim();
       if (!em) return msg('اكتب الإيميل');
-      var go = $('go'); go.disabled = true; msg('جاري الإرسال...', true);
-      var r = await sb.auth.resetPasswordForEmail(em, { captchaToken: (window.ylCaptcha ? await ylCaptcha() : undefined) });
-      go.disabled = false;
+      msg('جاري الإرسال...', true);
+      var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname.replace(/\/$/, '/index.html'), captchaToken: (window.ylCaptcha ? await ylCaptcha() : undefined) });
       if (r.error) return msg(r.error.message);
-      resetOtp(em);
-    };
-  }
-
-  function resetOtp(em) {
-    view('أدخل الرمز',
-      '<p style="text-align:center">بعتنا رمز على<br><b id="rem"></b><br><small style="opacity:.8">إذا ما وصل شوف مجلد Spam</small></p>'
-      + '<input id="rotp" inputmode="numeric" autocomplete="one-time-code" placeholder="الصق الرمز هون">'
-      + '<button class="p" id="rok">تأكيد الرمز</button>'
-      + '<p id="rmsg" style="text-align:center"></p>'
-      + '<button id="ragain">إرسال الرمز من جديد</button>'
-      + '<button id="rback">رجوع</button>');
-    $('rem').textContent = em;
-    $('rback').onclick = login;
-    $('ragain').onclick = async function () {
-      var r = await sb.auth.resetPasswordForEmail(em);
-      $('rmsg').textContent = r.error ? ar(r.error.message) : 'بعتنا رمز جديد';
-    };
-    $('rok').onclick = async function () {
-      var code = $('rotp').value.replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).replace(/\D/g, '');
-      if (!code) { $('rmsg').textContent = 'اكتب الرمز'; return; }
-      $('rok').disabled = true;
-      var r = await sb.auth.verifyOtp({ email: em, token: code, type: 'recovery' });
-      $('rok').disabled = false;
-      if (r.error) { $('rmsg').textContent = 'الرمز غلط أو انتهت مدته'; return; }
-      newpass();
+      view('تأكد من إيميلك 📧',
+        '<p style="text-align:center;line-height:1.8">إذا الإيميل مسجّل بعتنا رابط على<br><b>' + em + '</b></p><button id="back">رجوع</button>');
+      $('back').onclick = login;
     };
   }
 
@@ -210,7 +185,7 @@
       '<p id="msg" style="text-align:center"></p>' +
       '<button class="p" id="send">إرسال للمراجعة</button>' +
       '<button id="lo">تسجيل الخروج</button>');
-    $('lo').onclick = async function () { if (window.ylPushOff) await ylPushOff(); sb.auth.signOut(); };
+    $('lo').onclick = function () { sb.auth.signOut(); };
     $('send').onclick = async function () {
       if (!$('f1').files[0] || !$('f2').files[0] || !$('f3').files[0]) {
         $('msg').textContent = 'لازم ترفع الصور الثلاث';
@@ -262,11 +237,11 @@
     view(title,
       '<p style="text-align:center;line-height:1.8;color:' + color + '">' + text + '</p>' +
       '<button id="lo">تسجيل الخروج</button>');
-    $('lo').onclick = async function () { if (window.ylPushOff) await ylPushOff(); sb.auth.signOut(); };
+    $('lo').onclick = function () { sb.auth.signOut(); };
   }
 
   // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
-  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=42'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=40'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
   function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
   async function offlineStart() {
     var sess = (await sb.auth.getSession()).data.session;
