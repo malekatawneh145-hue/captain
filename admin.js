@@ -97,7 +97,7 @@ async function start() {
   var out = h('button', 'خروج', 'sm', hd); out.style.width = 'auto';
   out.onclick = async function () { await sb.auth.signOut(); login(); };
   var nav = h('nav', null, null, app);
-  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات'], ['map', 'الخريطة'], ['wallets', 'المحافظ'], ['promos', 'أكواد الخصم'], ['push', 'إشعارات الموبايل'], ['sos', 'الطوارئ'], ['complaints', 'الشكاوي'], ['news', 'الإعلانات'], ['deletions', 'طلبات حذف'], ['audit', 'السجل'], ['mfa', 'الأمان'], ['errors', 'الأخطاء']].forEach(function (t) {
+  [['home', 'الرئيسية'], ['orders', 'الطلبات'], ['drivers', 'الكباتن'], ['customers', 'الزبائن'], ['ratings', 'التقييمات'], ['cancels', 'أسباب الإلغاء'], ['settings', 'الأسعار والإعدادات'], ['map', 'الخريطة'], ['wallets', 'المحافظ'], ['promos', 'أكواد الخصم'], ['push', 'إشعارات الموبايل'], ['sos', 'الطوارئ'], ['complaints', 'الشكاوي'], ['news', 'الإعلانات'], ['deletions', 'طلبات حذف'], ['audit', 'السجل'], ['mfa', 'الأمان'], ['errors', 'الأخطاء']].forEach(function (t) {
     var b = h('button', t[1], t[0] === tab ? 'on' : '', nav); b.dataset.t = t[0];
     b.onclick = function () {
       if (tab === t[0]) return;
@@ -115,6 +115,15 @@ async function start() {
   sosCheck();
   mfaWarn();
   try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+}
+
+// تقييم واحد. full: مين قيّم مين والطريق
+function rateRow(x, box, full) {
+  if (full) h('b', x.by === 'captain' ? 'الكابتن ' + (x.captain || '-') + ' قيّم الزبون ' + (x.customer || '-') : 'الزبون ' + (x.customer || '-') + ' قيّم الكابتن ' + (x.captain || '-'), null, box).style.display = 'block';
+  var st = h('b', '★'.repeat(x.stars) + '☆'.repeat(5 - x.stars), null, box); st.style.cssText = 'color:' + (x.stars <= 3 ? '#ff9c9c' : '#F5B301') + ';letter-spacing:1px;direction:ltr;display:inline-block'; st.setAttribute('aria-label', x.stars + ' من 5');
+  h('span', '  ' + when(x.at) + (full ? '' : ' · الكابتن ' + (x.captain || '-')) + (x.blocked ? ' · حظره' : ''), 'mut', box);
+  if (x.note) { var n = h('div', x.note, null, box); n.style.cssText = 'white-space:pre-wrap;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--card2);font-weight:700'; }
+  if (full && x.pickup_name) h('div', x.pickup_name + ' ← ' + (x.dest_name || 'بدون وجهة'), 'mut', box);
 }
 
 // تحذير أحمر إذا حساب الإدارة بلا تحقق بخطوتين (ما منسكّر اللوحة، بس منبيّن زر للتفعيل)
@@ -302,6 +311,16 @@ var PAGES = {
               h('div', (t.pickup_name || '-') + ' ← ' + (t.dest_name || 'بدون وجهة') + (t.driver ? ' · الكابتن: ' + t.driver : '') + (t.cancel_reason ? ' · ' + t.cancel_reason : ''), 'mut', it);
             });
           };
+          var nb = h('button', 'شو كتبوا عنه الكباتن', 'sm', box), nl = null;
+          nb.onclick = async function () {
+            if (nl) { nl.remove(); nl = null; return; }
+            var me = nl = h('div', 'عم نجيب...', 'mut', box); box.insertBefore(nl, nb.nextSibling);
+            var x = await sb.rpc('admin_ratings', { p_by: 'captain', p_customer: c.id });
+            me.textContent = '';
+            if (x.error) { me.textContent = 'ما قدرنا نجيب التقييمات'; return; }
+            if (!x.data.length) { me.textContent = 'ما حدا من الكباتن قيّمه لسا'; return; }
+            x.data.forEach(function (t) { var it = h('div', null, null, me); it.style.cssText = 'padding:8px 0;border-bottom:1px solid var(--line)'; rateRow(t, it, false); });
+          };
           if (c.email) { var rb = h('button', '🔑 رابط تغيير كلمة السر', 'sm', box); rb.onclick = function () { sendReset(c.email, false, rb); }; }
         })(c, box);
         var b = h('button', c.blocked ? 'فك الإيقاف' : 'إيقاف الحساب', 'sm ' + (c.blocked ? 'ok' : 'no'), box);
@@ -315,6 +334,31 @@ var PAGES = {
     }
     var t; q.oninput = function () { clearTimeout(t); t = setTimeout(load, 400); };
     load();
+  },
+  // كل التقييمات والملاحظات بمكان واحد: الزباين عن الكباتن، والكباتن عن الزباين
+  ratings: async function () {
+    body.innerHTML = '';
+    h('h3', 'التقييمات والملاحظات');
+    var by = h('select'); by.setAttribute('aria-label', 'مين كتب');
+    [['', 'الكل'], ['passenger', 'الزباين عن الكباتن'], ['captain', 'الكباتن عن الزباين']].forEach(function (o) { h('option', o[1], null, by).value = o[0]; });
+    var fl = h('div', null, 'row'); fl.style.justifyContent = 'flex-start';
+    var on = { p_low: false, p_notes: false }, list = h('div'), run = 0;
+    [['p_low', '3 نجوم وأقل'], ['p_notes', 'فيها ملاحظة']].forEach(function (f) {
+      var b = h('button', f[1], 'sm', fl); b.style.margin = '0'; b.style.minHeight = '40px'; b.setAttribute('aria-pressed', 'false');
+      b.onclick = function () { on[f[0]] = !on[f[0]]; b.className = on[f[0]] ? 'sm ok' : 'sm'; b.setAttribute('aria-pressed', String(on[f[0]])); load(); };
+    });
+    by.onchange = function () { load(); };
+    async function load(before, more) {
+      var me = ++run; if (!before) { list.innerHTML = ''; h('p', 'عم نجيب...', 'mut', list); }
+      var r = await sb.rpc('admin_ratings', { p_by: by.value || null, p_low: on.p_low, p_notes: on.p_notes, p_before: before || null });
+      if (me !== run) return; // غيّر الفلتر قبل ما يوصل الجواب
+      if (!before) list.innerHTML = ''; if (more) more.remove();
+      if (r.error) { h('p', window.ylErr ? ylErr(r.error) : r.error.message, null, list); return; }
+      if (!before && !r.data.length) { h('p', on.p_low || on.p_notes || by.value ? 'ما في تقييمات بهالاختيار' : 'ما في تقييمات لسا', 'mut', list); return; }
+      r.data.forEach(function (x) { rateRow(x, h('div', null, 'card', list), true); });
+      if (r.data.length === 50) { var m = h('button', 'أقدم', null, list); m.onclick = function () { m.disabled = true; load(r.data[49].at, m); }; }
+    }
+    await load();
   },
   complaints: async function () {
     var r = await sb.rpc('admin_complaints');
