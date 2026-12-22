@@ -694,6 +694,7 @@ var PAGES = {
   settings: async function () {
     var f = await sb.from('fare_settings').select('*').limit(1).maybeSingle();
     var cfg = await sb.from('app_config').select('key,value');
+    if (cfg.error) throw cfg.error; // بدونها الخانات بتطلع فاضية، والحفظ بيصفّر العمولة وبيلغي حد المحفظة
     if (f.error) throw f.error;
     var fs = f.data || {}, c = {};
     (cfg.data || []).forEach(function (x) { c[x.key] = x.value; });
