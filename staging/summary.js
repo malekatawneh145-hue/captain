@@ -25,8 +25,19 @@ document.addEventListener('click',e=>{
       clearInterval(w);
       const p=document.getElementById('rpanel');
       if(p&&p.textContent.includes('صار خطأ')) return;
-      // بدون نت: ما نطلع شاشة "الإجمالي -" فوق رسالة ride.js (المبلغ بيوصل لمّا يرجع النت)
-      if(!navigator.onLine || (p&&p.textContent.includes('ما في نت'))) return;
+      // بدون نت أو مع نت ضعيف: ما نطلع شاشة "الإجمالي -" فوق رسالة ride.js
+      // الفحص الأشمل من مجرد navigator.onLine: الطابور عنده نهاية رحلة بعد (cap_q)
+      // أو rpanel عنده رسالة عن انتظار النت
+      try{
+        const q=JSON.parse(localStorage.getItem('cap_q')||'null');
+        if(Array.isArray(q)&&q.length) return;
+      }catch(e){}
+      if(!navigator.onLine) return;
+      if(p){const txt=p.textContent;
+        if(txt.includes('ما في نت')||txt.includes('انحفظت نهاية الرحلة')||txt.includes('ناطرين يرجع النت')||txt.includes('رح تنبعت لما يرجع النت')) return;
+      }
+      // لو ما قدرنا نقرأ مبلغ من النص، لا نظهر "الإجمالي -" (ride.js بيوصل الرسالة الصحيحة)
+      if(d.fare==='-') return;
       // فاتورة السيرفر (المبلغ النهائي) بتطلع لحالها، وبعد "استلمت المبلغ" منفتح تقييم الزبون
       const bill=document.getElementById('capBill');
       if(bill){if(window._lastBill!=null)d.fare=window._lastBill;window._afterBill=()=>{if(window.showRate)showRate(d);};}

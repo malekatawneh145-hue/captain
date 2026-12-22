@@ -135,9 +135,15 @@
   window.addEventListener('offline', function () { window.ylStopOrderTone(); });
 
   // صفحة معاينة للمالك (staging فقط): /staging/?ring=1
+  // الفحص محكم: المسار (pathname) لازم يحتوي /staging/ بصيغة سلاش-staging-سلاش
+  // ما بيشتغل على hash أو query بس — فحص path حقيقي
+  function isStagingPath() {
+    var p = location.pathname;
+    return p.indexOf('/staging/') !== -1;
+  }
   (function () {
-    if (!/\/staging\//.test(location.pathname)) return;
-    if (!/[?&]ring=1\b/.test(location.search)) return;
+    if (!isStagingPath()) return;
+    if (!/[?&]ring=1(?:&|$)/.test(location.search)) return;
     document.addEventListener('DOMContentLoaded', function () { renderRingPreview(); });
     if (document.readyState !== 'loading') renderRingPreview();
   })();
