@@ -242,7 +242,7 @@ window.rideHome = async function (sb, driver) {
   // سيارة من فوق (نفس رسمة تطبيق الزبون، بالأخضر)
   var CAR = '<svg width="24" height="42" viewBox="0 0 24 42"><rect x="3" y="2" width="18" height="38" rx="7" fill="#0B5D2E" stroke="#fff" stroke-width="2"/><path d="M6 5.6q2-1.8 4-1.9M18 5.6q-2-1.8-4-1.9" stroke="#FFD84D" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M5.5 13C6 9 18 9 18.5 13l-1 6h-11z" fill="#DCEBE2"/><rect x="6.5" y="19.5" width="11" height="10" rx="2" fill="#12A150"/><path d="M6.5 30h11l.7 4C18 36 6 36 5.8 34z" fill="#DCEBE2"/></svg>';
   // اتجاه السيارة على الخريطة
-  var gpsDirAt = 0, dirNow = null, cmp = null, cmpAt = 0;
+  var gpsDirAt = 0, dirNow = null, cmp = null, cmpAt = 0, lastDirPt = null;
   function turn(h) {
     if (!meMark) return;
     // من أقرب جهة (من 350 لـ 10 بتلف 20 درجة، مش 340)
@@ -264,6 +264,9 @@ window.rideHome = async function (sb, driver) {
     var o = window.screen && screen.orientation; return (h + (o && o.angle || 0) + 720) % 360;
   }
   function onCompass(e) {
+    // ❗ أثناء الرحلة (curTrip)، البوصلة ممنوعة — تنقلب السيارة من حديد السيارة والحامل
+    // نعتمد على GPS heading وقت السرعة، ومن لِحركة ≥12م وقت الوقوف
+    if (curTrip) return;
     var h = heading(e); if (h == null || isNaN(h)) return;
     // تنعيم: الحساس بيرجف
     var x = Math.cos(h * Math.PI / 180), y = Math.sin(h * Math.PI / 180);
@@ -295,9 +298,21 @@ window.rideHome = async function (sb, driver) {
       if (!meMark) meMark = map.mark(me, '<div class=carIc><div><div class=dir>' + CAR + '</div></div></div>', 64, 64, 32, 32);
       else meMark.setLatLng(me);
       if (follow) map.ease({ center: me });
-      // ماشي: الاتجاه من الـ GPS (أدق). واقف: من بوصلة الموبايل
+      // ماشي: الاتجاه من الـ GPS (أدق). واقف أو heading فاضي: من آخر نقطة للجديدة إذا الحركة ≥12م
       var hd = p.coords.heading;
-      if (hd != null && !isNaN(hd) && p.coords.speed > 1.5) { gpsDirAt = Date.now(); turn(hd); }
+      if (hd != null && !isNaN(hd) && p.coords.speed > 1.5) {
+        gpsDirAt = Date.now(); turn(hd);
+      } else if (lastDirPt && me) {
+        var d = kmTo(lastDirPt, me) * 1000; // متر
+        if (d >= 12) {
+          var brg = (Math.atan2(me[1] - lastDirPt[1], me[0] - lastDirPt[0]) * 180 / Math.PI + 360) % 360;
+          // bearing بـLat/Lng التقريبي: y=lng, x=lat
+          gpsDirAt = Date.now(); turn(brg);
+          lastDirPt = me;
+        }
+      } else {
+        lastDirPt = me;
+      }
       if (first) { map.setView(me, 15); shown = null; refresh(); }
       sendLoc(10000);
   });
