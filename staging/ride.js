@@ -468,8 +468,8 @@ window.rideHome = async function (sb, driver) {
       var st0 = t.started_at ? new Date(t.started_at).getTime() : Date.now();
       var paint = function () {
         var k = meterKm(t.trip_id) || +t.meter_km || 0, f = liveFare(est, k);
-        // k = 0 (لسه ما وصل GPS): خلي العداد يبيّن حالته
-        big.textContent = (k > 0) ? f : 'بانتظار GPS';
+        // k = 0: بانتظار GPS. f == null: الأسعار لسا ما وصلت
+        big.textContent = (k <= 0) ? 'بانتظار GPS' : (f == null ? 'عم نحسب السعر' : f);
         // est يُعرَض كمرجع فقط — بلا سقف 1.2، القاعدة الجديدة: الكم × السعر
         if (est != null) { lim.textContent = 'السعر اللي شافه الزبون: ' + est + ' · الكم: ' + k.toFixed(1) + ' كم'; }
         else { lim.textContent = 'رحلة بالعداد: ' + k.toFixed(1) + ' كم'; }
@@ -541,11 +541,21 @@ window.rideHome = async function (sb, driver) {
         // ما في نت: منحفظ الكبسة ومنكمّل الرحلة عادي
         net(false);
         if (step[1] === 'finished') {
-          var est = t.price != null ? t.price - (+t.discount || 0) : (window.meterFare ? meterFare(act.km) : null);
-          act.shown = est;
+          // ❗ 1) احفظ الرحلة أولاً — أي غلط بحساب العرض ما يضيّع الرحلة
           lsSet('cap_q', queue().concat([act])); lsSet('cap_ride', null);
+          // 2) احسب est. waitDone يُؤجَّل لأنه يصفّر SNAP (عبر waitTrip(null))
+          var est = null;
+          try {
+            est = (t.fare_snapshot && window.meterFare) ? meterFare(act.km) : null;
+            if (est != null) est = Math.max(0, est - (+t.discount || 0));
+            else est = t.price != null ? t.price - (+t.discount || 0) : (window.meterFare ? meterFare(act.km) : null);
+            act.shown = est;
+          } catch (e) {}
+          // 3) حدّث act الموجود بالطابور (مش concat ثاني — يسبب طلبين عند flush)
+          lsSet('cap_q', queue().map(function (a) { return a.trip === act.trip && a.status === act.status ? act : a; }));
+          // 4) الآن waitDone يصفّر SNAP — بعد أن est حُسبت
           curTrip = null; curStarted = false; lastSentMe = null; waitDone(t.trip_id, null, t.promo_code); shown = 'queued'; queuedPanel();
-          showBill('ما في نت، بس الرحلة انحفظت ✅' + (est != null ? '\nالمبلغ التقريبي من الزبون: ' + Math.round(est).toLocaleString('en') + ' (بالليرة السورية الجديدة)' : '') + '\nرح تنبعت للسيرفر لحالها لما يرجع النت');
+          showBill('ما في نت، بس الرحلة انحفظت ✅' + (est != null ? '\nالمبلغ التقريبي من الزبون: ' + Math.round(est).toLocaleString('en') + ' (بالليرة السورية الجديدة)' : '\nالمبلغ رح يحسبه السيرفر لما يرجع النت') + '\nرح تنبعت للسيرفر لحالها لما يرجع النت');
         } else {
           lsSet('cap_q', queue().concat([act]));
           var nt = Object.assign({}, t, { status: step[1] }); lsSet('cap_ride', nt);
@@ -876,10 +886,19 @@ window.rideHome = async function (sb, driver) {
     } catch (e) {}
   }, 20000);
   // أسعار العداد: LIVE من fare_settings الحي، SNAP من snapshot الطلب (يحل محل LIVE لما يكون موجود)
-  var LIVE = { opening_fee: 140, min_fare: 200, free_km: 2, per_km: 140 };
+  // LIVE يبدأ null إذا ما وصلت، أو من آخر نسخة محفوظة بالموبايل (لمنع 140/200/2/140 الغلط)
+  var LIVE = null; try { var _ls = localStorage.getItem('yl_cap_live_fare'); if (_ls) LIVE = JSON.parse(_ls); } catch (e) {}
   var SNAP = null; // { opening_fee, min_fare, free_km, per_km } — قفل طلب نشط، غير هيك null
-  function F_val(k) { return (SNAP && SNAP[k] != null) ? SNAP[k] : LIVE[k]; }
-  function fare(k) { return Math.round(Math.max(F_val('min_fare'), F_val('opening_fee') + Math.max(0, k - F_val('free_km')) * F_val('per_km'))); }
+  function F_val(k) {
+    if (SNAP && SNAP[k] != null) return SNAP[k];
+    return LIVE ? LIVE[k] : null;
+  }
+  function fare(k) {
+    // أي خانة ناقصة → null (العرض يكتب 'عم نحسب السعر')
+    var keys = ['opening_fee', 'min_fare', 'free_km', 'per_km'];
+    for (var i = 0; i < keys.length; i++) if (F_val(keys[i]) == null) return null;
+    return Math.round(Math.max(F_val('min_fare'), F_val('opening_fee') + Math.max(0, k - F_val('free_km')) * F_val('per_km')));
+  }
   window.meterFare = function (k) { return fare(+k || 0); };
   window.meterKm = function (i) { return i === id ? Math.round(km * 1000) / 1000 : load(i, 'km_'); };
   function track(p) {
@@ -895,9 +914,24 @@ window.rideHome = async function (sb, driver) {
     if (d / dt < 55) { km += d / 1000; save(); if (started) addPt(c.latitude, c.longitude); }
     kmPt = { la: c.latitude, lo: c.longitude, t: p.timestamp };
   }
-  var liveRate = 20, snapRate = null, reported = 0, reportedAt = 0;
-  function rate_val() { return snapRate != null ? snapRate : liveRate; }
-  setTimeout(function () { if (window._sb) _sb.from('fare_settings').select('*').limit(1).maybeSingle().then(function (r) { if (r.data) { if (r.data.wait_per_minute != null) liveRate = r.data.wait_per_minute; ['opening_fee', 'min_fare', 'free_km', 'per_km'].forEach(function (k) { if (r.data[k] != null) LIVE[k] = +r.data[k]; }); } }); }, 2000);
+  var liveRate = null, snapRate = null, reported = 0, reportedAt = 0;
+  try { var _lr = localStorage.getItem('yl_cap_live_rate'); if (_lr) liveRate = +_lr; } catch (e) {}
+  function rate_val() { return snapRate != null ? snapRate : (liveRate != null ? liveRate : 0); }
+  // تحميل fare_settings مع إعادة محاولة: 5ث إذا فشل، ثم 5د بعد النجاح. حفظ بـlocalStorage لمحاولات لاحقة.
+  (function loadFare() {
+    if (!window._sb) { setTimeout(loadFare, 5000); return; }
+    _sb.from('fare_settings').select('*').limit(1).maybeSingle().then(function (r) {
+      if (r && r.data) {
+        LIVE = LIVE || {};
+        if (r.data.wait_per_minute != null) { liveRate = +r.data.wait_per_minute; try { localStorage.setItem('yl_cap_live_rate', String(liveRate)); } catch (e) {} }
+        ['opening_fee', 'min_fare', 'free_km', 'per_km'].forEach(function (k) { if (r.data[k] != null) LIVE[k] = +r.data[k]; });
+        try { localStorage.setItem('yl_cap_live_fare', JSON.stringify(LIVE)); } catch (e) {}
+        setTimeout(loadFare, 300000); // نجح → 5 دقايق
+      } else {
+        setTimeout(loadFare, 5000); // فشل → 5 ثواني
+      }
+    }).catch(function () { setTimeout(loadFare, 5000); });
+  })();
   function fee(s) { return Math.floor(s / 60) * rate_val(); }
   // بنبعت عداد الانتظار للسيرفر مشان الزبون يشوفه
   function report() {
