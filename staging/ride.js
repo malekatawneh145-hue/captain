@@ -214,7 +214,7 @@ window.rideHome = async function (sb, driver) {
     location.reload();
   };
 
-  try { await load('script', { src: 'map.js?v=5' }); } catch (e) {
+  try { await load('script', { src: 'map.js?v=6' }); } catch (e) {
     q('rpanel').textContent = 'ما تحملت الخريطة، افحص النت وحدّث الصفحة';
     return;
   }
@@ -240,7 +240,7 @@ window.rideHome = async function (sb, driver) {
   add(q('rmap'), 'div', '© OpenStreetMap').id = 'rattr';
   var meBtn = add(tools, 'button'); meBtn.id = 'rme'; meBtn.type = 'button'; meBtn.setAttribute('aria-label', 'رجّعني لموقعي');
   meBtn.innerHTML = ico('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>');
-  meBtn.onclick = function () { if (me) { setFollow(true); map.setView(me, 16); } };
+  meBtn.onclick = function () { if (me) map.setView(me, 16); };
   // زر "رجّعني لموقعي" ثاني مرئي أثناء المشوار فقط (tools مخفي أثناء الرحلة)
   var tripMeBtn = add(q('rmap'), 'button'); tripMeBtn.id = 'rtripme'; tripMeBtn.type = 'button';
   tripMeBtn.setAttribute('aria-label', 'رجّعني لموقعي');
@@ -408,6 +408,8 @@ window.rideHome = async function (sb, driver) {
       fitted = null;
       if (tripMeBtn) tripMeBtn.style.display = 'none';
       setFollow(false); // بعد الرحلة: التتبّع ينطفئ
+      // الخريطة تضل ملفوفة من آخر اتجاه — نرجّعها على الشمال
+      if (map && map.ease) map.ease({ bearing: 0 });
     }
   }
 
