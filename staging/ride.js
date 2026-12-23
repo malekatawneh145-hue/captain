@@ -240,7 +240,13 @@ window.rideHome = async function (sb, driver) {
   add(q('rmap'), 'div', '© OpenStreetMap').id = 'rattr';
   var meBtn = add(tools, 'button'); meBtn.id = 'rme'; meBtn.type = 'button'; meBtn.setAttribute('aria-label', 'رجّعني لموقعي');
   meBtn.innerHTML = ico('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>');
-  meBtn.onclick = function () { if (me) map.setView(me, 16); };
+  meBtn.onclick = function () { if (me) { setFollow(true); map.setView(me, 16); } };
+  // زر "رجّعني لموقعي" ثاني مرئي أثناء المشوار فقط (tools مخفي أثناء الرحلة)
+  var tripMeBtn = add(q('rmap'), 'button'); tripMeBtn.id = 'rtripme'; tripMeBtn.type = 'button';
+  tripMeBtn.setAttribute('aria-label', 'رجّعني لموقعي');
+  tripMeBtn.innerHTML = ico('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>');
+  tripMeBtn.style.cssText = 'position:absolute;bottom:14px;right:14px;z-index:2;display:none;background:#fff;border:0;border-radius:50%;width:44px;height:44px;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer';
+  tripMeBtn.onclick = function () { if (me) { setFollow(true); map.setView(me, 16); tripMeBtn.classList.remove('off'); } };
   // البوصلة. الخريطة ملفوفة: كبسة بترجّعها للشمال. الخريطة عالشمال: كبسة بتخلّيها تلفّ مع اتجاه السيارة (الطريق اللي قدامه لفوق)
   var follow = false, comp = add(q('rmap'), 'button'); comp.id = 'rcomp'; comp.type = 'button'; comp.setAttribute('aria-label', 'بوصلة');
   comp.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l5 13H11z" fill="#E5322D"/><path class="s" d="M16 29l5-13H11z"/></svg>';
@@ -393,7 +399,7 @@ window.rideHome = async function (sb, driver) {
     goalMark = line = routed = null;
     // fitted لا يُصفَّر داخل الرحلة (map.fit مرة واحدة لكل وجهة)
     // لكن إذا ما في رحلة (curTrip==null)، نصفّره حتى الرحلة الجديدة لنفس المكان تنقرّب عليها
-    if (!curTrip) fitted = null;
+    if (!curTrip) { fitted = null; if (tripMeBtn) tripMeBtn.style.display = 'none'; }
   }
 
   async function drawRoute(goal) {
@@ -456,6 +462,9 @@ window.rideHome = async function (sb, driver) {
     clearInterval(liveH);
     var p = q('rpanel');
     p.innerHTML = ''; p._meter = null;
+    // أثناء المشوار: الخريطة تتبّع الكابتن تلقائياً + زر رجوع مرئي
+    if (tripMeBtn) tripMeBtn.style.display = 'block';
+    if (me) { setFollow(true); map.ease({ center: me }); }
     var top = add(p, 'div', '', 'rrow');
     add(top, 'b', (t.name || 'زبون'), 'rh');
     var links = add(top, 'div', '', 'rrow');
