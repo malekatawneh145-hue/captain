@@ -370,6 +370,9 @@ window.rideHome = async function (sb, driver) {
     map.remove(line);
     line = map.line(pts);
     map.fit(pts);
+    // ❗ أثناء الرحلة (started)، p._meter مركّب والعداد هو من يحدّث rkm/rmin
+    // drawRoute كانت تكتب عليهم طول الطريق ووقته الباقي، فينطّوا بين قيمتين كل ما ينرسم من جديد
+    if (q('rpanel') && q('rpanel')._meter) return;
     if (q('rkm')) q('rkm').textContent = km.toFixed(1) + ' كم';
     if (q('rmin')) q('rmin').textContent = min === null ? '-' : (window.fmtMin ? fmtMin(min, min >= 60) : min + ' دقيقة');
   }
