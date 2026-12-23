@@ -70,7 +70,34 @@ window.rideHome = async function (sb, driver) {
   })();
   window.ylPing = function () {}; function ping() {} // السيرفر بيبعت الإشارة، التطبيق ما بيبعت
 
-  var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, lastTs = 0, lastTsAt = 0, meAt = 0, meAcc = 0, lastSentMe = null, locReqAt = 0, locReqPromise = null, curStarted = false, curTrip = null, fitted = null;
+  var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, lastTs = 0, lastTsAt = 0, meAt = 0, meAcc = 0, lastSentMe = null, locReqAt = 0, locReqPromise = null, curStarted = false, curTrip = null, fitted = null, srvOffset = 0;
+  // ساعة السيرفر: ما يعتمد على ساعة الموبايل (قد تكون غلط).
+  // نستعمل HEAD على fare_settings (مسموح + CORS) ونقرأ Date header. الاستجابة الأطول من 3ث تُتجاهل.
+  function syncSrvClock() {
+    try {
+      var url = (sb && sb.supabaseUrl) || 'https://lwlnavdeagdosnmbjiyr.supabase.co';
+      var key = (sb && sb.supabaseKey) || '';
+      if (!key) return;
+      var t0 = Date.now();
+      var ctl = window.AbortController ? new AbortController() : null;
+      var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 3000);
+      fetch(url + '/rest/v1/fare_settings?select=id&limit=1',
+        { method: 'HEAD', headers: { apikey: key, Authorization: 'Bearer ' + key }, signal: ctl ? ctl.signal : undefined }
+      ).then(function (r) {
+        clearTimeout(tm);
+        var elapsed = Date.now() - t0;
+        if (elapsed > 3000) return;
+        var d = r.headers.get('Date');
+        if (!d) return; // CORS ما سمح، نتجاهل
+        var rtt = elapsed / 2;
+        srvOffset = new Date(d).getTime() - (Date.now() - rtt);
+      }).catch(function () { clearTimeout(tm); });
+    } catch (e) {}
+  }
+  syncSrvClock();
+  // أعد المزامنة لما التطبيق يرجع للشاشة
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) syncSrvClock(); });
+  function srvNow() { return Date.now() + srvOffset; }
   // طلب موقع مشترك: لو sendLoc فتح طلب بالخلفية والمستخدم ضغط "إنهاء" فوراً، يستنوا نفس الطلب (بدل ما يتخطّى)
   function requestFreshLoc() {
     if (locReqPromise && (Date.now() - locReqAt) < 6000) return locReqPromise;
@@ -475,7 +502,7 @@ window.rideHome = async function (sb, driver) {
         else { lim.textContent = 'رحلة بالعداد: ' + k.toFixed(1) + ' كم'; }
         bar.parentNode.style.display = 'none';
         var rk = q('rkm'), rm = q('rmin');
-        if (rm) rm.textContent = clock((Date.now() - st0) / 1000);
+        if (rm) rm.textContent = clock((srvNow() - st0) / 1000);
         if (rk) rk.textContent = k.toFixed(1) + ' كم';
         var left = q('rleft');
         if (left) left.textContent = me && t.dest_lat != null ? (kmTo(me, [+t.dest_lat, +t.dest_lng]) * 1.3).toFixed(1) + ' كم' : '-';
