@@ -407,9 +407,12 @@ window.rideHome = async function (sb, driver) {
     if (!curTrip) {
       fitted = null;
       if (tripMeBtn) tripMeBtn.style.display = 'none';
-      setFollow(false); // بعد الرحلة: التتبّع ينطفئ
-      // الخريطة تضل ملفوفة من آخر اتجاه — نرجّعها على الشمال
-      if (map && map.ease) map.ease({ bearing: 0 });
+      // فقط لما رحلة تنتهي فعلاً (_lastKey موجود) — مش مع كل رسم لقائمة الطلبات
+      if (showRide._lastKey) {
+        showRide._lastKey = null;
+        setFollow(false);
+        if (map && map.ease) map.ease({ bearing: 0 });
+      }
     }
   }
 
