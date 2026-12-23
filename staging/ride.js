@@ -70,7 +70,7 @@ window.rideHome = async function (sb, driver) {
   })();
   window.ylPing = function () {}; function ping() {} // السيرفر بيبعت الإشارة، التطبيق ما بيبعت
 
-  var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, lastTs = 0, lastTsAt = 0, meAt = 0, meAcc = 0, lastSentMe = null, locReqAt = 0, locReqPromise = null, curStarted = false, curTrip = null;
+  var timer, watch, map, meMark, goalMark, line, me, shown, routed, busy, alive = true, lastSent = 0, lastTs = 0, lastTsAt = 0, meAt = 0, meAcc = 0, lastSentMe = null, locReqAt = 0, locReqPromise = null, curStarted = false, curTrip = null, fitted = null;
   // طلب موقع مشترك: لو sendLoc فتح طلب بالخلفية والمستخدم ضغط "إنهاء" فوراً، يستنوا نفس الطلب (بدل ما يتخطّى)
   function requestFreshLoc() {
     if (locReqPromise && (Date.now() - locReqAt) < 6000) return locReqPromise;
@@ -298,17 +298,17 @@ window.rideHome = async function (sb, driver) {
       if (!meMark) meMark = map.mark(me, '<div class=carIc><div><div class=dir>' + CAR + '</div></div></div>', 64, 64, 32, 32);
       else meMark.setLatLng(me);
       if (follow) map.ease({ center: me });
-      // ماشي: الاتجاه من الـ GPS (أدق). واقف أو heading فاضي: من آخر نقطة للجديدة إذا الحركة ≥12م
+      // ماشي: الاتجاه من الـ GPS (أدق). واقف أو heading فاضي: من آخر نقطة مؤكَّدة للجديدة
+      // الحد: max(12م, الدقة) — ما يمسك JITTER وقت الـGPS الضعيف
+      // bearing: longitude تُضرَب بـ cos(lat) حتى تطابق المسافة الحقيقية
       var hd = p.coords.heading;
       if (hd != null && !isNaN(hd) && p.coords.speed > 1.5) {
-        gpsDirAt = Date.now(); turn(hd);
-      } else if (lastDirPt && me) {
-        var d = kmTo(lastDirPt, me) * 1000; // متر
-        if (d >= 12) {
-          var brg = (Math.atan2(me[1] - lastDirPt[1], me[0] - lastDirPt[0]) * 180 / Math.PI + 360) % 360;
-          // bearing بـLat/Lng التقريبي: y=lng, x=lat
-          gpsDirAt = Date.now(); turn(brg);
-          lastDirPt = me;
+        gpsDirAt = Date.now(); turn(hd); lastDirPt = me;
+      } else if (lastDirPt) {
+        var d = kmTo(lastDirPt, me) * 1000;
+        if (d >= Math.max(12, meAcc)) {
+          var brg = (Math.atan2((me[1] - lastDirPt[1]) * Math.cos(me[0] * Math.PI / 180), me[0] - lastDirPt[0]) * 180 / Math.PI + 360) % 360;
+          gpsDirAt = Date.now(); turn(brg); lastDirPt = me;
         }
       } else {
         lastDirPt = me;
@@ -364,6 +364,9 @@ window.rideHome = async function (sb, driver) {
   function clearRoute() {
     map.remove(goalMark); map.remove(line);
     goalMark = line = routed = null;
+    // fitted لا يُصفَّر داخل الرحلة (map.fit مرة واحدة لكل وجهة)
+    // لكن إذا ما في رحلة (curTrip==null)، نصفّره حتى الرحلة الجديدة لنفس المكان تنقرّب عليها
+    if (!curTrip) fitted = null;
   }
 
   async function drawRoute(goal) {
@@ -384,7 +387,8 @@ window.rideHome = async function (sb, driver) {
     if (routed !== key) return;
     map.remove(line);
     line = map.line(pts);
-    map.fit(pts);
+    // ❗ fit مرة واحدة لكل وجهة (مش كل ما يتغيّر meter_km)
+    if (fitted !== key) { map.fit(pts); fitted = key; }
     // ❗ أثناء الرحلة (started)، p._meter مركّب والعداد هو من يحدّث rkm/rmin
     // drawRoute كانت تكتب عليهم طول الطريق ووقته الباقي، فينطّوا بين قيمتين كل ما ينرسم من جديد
     if (q('rpanel') && q('rpanel')._meter) return;
