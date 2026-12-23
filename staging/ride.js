@@ -625,7 +625,7 @@ window.rideHome = async function (sb, driver) {
       ping('ride');
       if (r.error) { btn.disabled = false; return showBill(/too_far_from_customer/.test(r.error.message) ? 'إنت لسا بعيد عن مكان الزبون (أكتر من 500 متر). لما توصل جرّب كمان مرة' : /location_stale/.test(r.error.message) ? 'موقعك ما وصل للسيرفر من شوي. تأكد إن الموقع (GPS) والنت شغّالين، واستنى ثواني وجرّب كمان مرة' : (window.ylErr ? ylErr(r.error) : 'صار خطأ، جرّب كمان مرة')); }
       net(true);
-      if (step[1] === 'finished') { if (window.sendPath) sendPath(t.trip_id); window._billInfo = { km: act.km, from: t.pickup_name, to: t.dest_name, min: t.started_at ? Math.round((Date.now() - new Date(t.started_at).getTime()) / 60000) : null }; curTrip = null; curStarted = false; lastSentMe = null; lsSet('cap_ride', null); waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
+      if (step[1] === 'finished') { if (window.sendPath) sendPath(t.trip_id); window._billInfo = { trip: t.trip_id, km: act.km, from: t.pickup_name, to: t.dest_name, min: t.started_at ? Math.round((Date.now() - new Date(t.started_at).getTime()) / 60000) : null, name: t.name, phone: t.phone, car: t.car }; curTrip = null; curStarted = false; lastSentMe = null; lsSet('cap_ride', null); waitDone(t.trip_id, r.data != null ? r.data : t.price, t.promo_code); }
       refresh();
     };
     if (t.status === 'arrived') {
@@ -1126,6 +1126,8 @@ window.rideHome = async function (sb, driver) {
 
 // فاتورة آخر الرحلة: المبلغ كبير بالنص مع المسافة والوقت
 function finalBill(price, promo, info) {
+  // إذا ylCapInvoice.js محمَّل، نستعمل الشاشة الجديدة (نفس signature)
+  if (window.ylCapInvoice) return window.ylCapInvoice(price, promo, info);
   info = info || {};
   window._lastBill = price;
   var old = document.getElementById('capBill'); if (old) old.remove();
