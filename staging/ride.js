@@ -335,7 +335,12 @@ window.rideHome = async function (sb, driver) {
       // الحد: max(12م, الدقة) — ما يمسك JITTER وقت الـGPS الضعيف
       // bearing: longitude تُضرَب بـ cos(lat) حتى تطابق المسافة الحقيقية
       var hd = p.coords.heading;
-      if (hd != null && !isNaN(hd) && p.coords.speed > 1.5) {
+      var sp = p.coords.speed;
+      // سرعة < 0.8 م/ث: واقف — لا نلفّ السيارة من GPS jitter
+      if (sp != null && sp < 0.8) {
+        // تحديث النقطة فقط، لا لفّ
+        lastDirPt = me;
+      } else if (hd != null && !isNaN(hd) && sp > 1.5) {
         gpsDirAt = Date.now(); turn(hd); lastDirPt = me;
       } else if (lastDirPt) {
         var d = kmTo(lastDirPt, me) * 1000;
@@ -399,7 +404,11 @@ window.rideHome = async function (sb, driver) {
     goalMark = line = routed = null;
     // fitted لا يُصفَّر داخل الرحلة (map.fit مرة واحدة لكل وجهة)
     // لكن إذا ما في رحلة (curTrip==null)، نصفّره حتى الرحلة الجديدة لنفس المكان تنقرّب عليها
-    if (!curTrip) { fitted = null; if (tripMeBtn) tripMeBtn.style.display = 'none'; }
+    if (!curTrip) {
+      fitted = null;
+      if (tripMeBtn) tripMeBtn.style.display = 'none';
+      setFollow(false); // بعد الرحلة: التتبّع ينطفئ
+    }
   }
 
   async function drawRoute(goal) {
@@ -464,7 +473,16 @@ window.rideHome = async function (sb, driver) {
     p.innerHTML = ''; p._meter = null;
     // أثناء المشوار: الخريطة تتبّع الكابتن تلقائياً + زر رجوع مرئي
     if (tripMeBtn) tripMeBtn.style.display = 'block';
-    if (me) { setFollow(true); map.ease({ center: me }); }
+    // تقريب + تتبّع مرة واحدة لكل رحلة + حالة (مش مع كل تحديث meter_km)
+    var tripKey = (t && t.trip_id) + ':' + (t && t.status);
+    if (tripKey !== showRide._lastKey) {
+      showRide._lastKey = tripKey;
+      if (me) { setFollow(true); map.ease({ center: me }); }
+      // بعد 4ث نتقرّب على السيارة (زووم 17) إذا الكابتن ما حرّك الخريطة
+      setTimeout(function () {
+        if (showRide._lastKey === tripKey && follow && me) map.ease({ center: me, zoom: 17 });
+      }, 4000);
+    }
     var top = add(p, 'div', '', 'rrow');
     add(top, 'b', (t.name || 'زبون'), 'rh');
     var links = add(top, 'div', '', 'rrow');
@@ -843,8 +861,17 @@ window.rideHome = async function (sb, driver) {
         if (data.length) try { sb.rpc('mark_offers_shown', { p_order_ids: data.map(function (x) { return x.id; }) }); } catch (e) {}
       }
       // قائمة الطلبات: المسافة لحالها ما بتعيد رسم الكروت (كانت تنرسم تحت الإصبع كل ما يتحرك الكابتن)
+      // الرحلة: meter_km و drv_seen_s يتحدّثون كل ثانية عبر _meter، فنُلغيهم من المقارنة حتى showRide لا تنرسم من جديد
       var isList = render === showOrders;
-      var sign = isList ? 'L' + JSON.stringify(data.map(function (o) { var c = Object.assign({}, o); delete c.km; return c; })) : JSON.stringify(data);
+      var sign;
+      if (isList) {
+        sign = 'L' + JSON.stringify(data.map(function (o) { var c = Object.assign({}, o); delete c.km; return c; }));
+      } else if (data && typeof data === 'object' && data.trip_id) {
+        var copy = Object.assign({}, data); delete copy.meter_km; delete copy.drv_seen_s;
+        sign = JSON.stringify(copy);
+      } else {
+        sign = JSON.stringify(data);
+      }
       if (sign !== shown) { shown = sign; render(data); map.resize(); }
       else if (isList) data.forEach(function (o) {
         var e = o.km != null && document.querySelector('[data-oid="' + o.id + '"] .rdist');
