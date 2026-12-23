@@ -388,13 +388,10 @@ window.rideHome = async function (sb, driver) {
     add(parent, 'div', extrasLine(o), 'rmut').style.marginTop = '6px';
     if (o.note) { var n = add(parent, 'div', 'ملاحظة: ' + o.note, 'rnote'); }
   }
-  // السعر وقت الرحلة: نفس حسبة السيرفر (final_price)
+  // السعر الحي للكابتن: دائماً f (الكم × أسعار snapshot/live) بلا سقف — "الأجرة لهلأ" حقيقية ومتزايدة.
+  // est يُعرَض كمرجع ("السعر اللي شافه الزبون") بـpaint، لا كبديل عن f.
   function liveFare(est, k) {
-    var f = window.meterFare ? meterFare(k) : 0;
-    if (est == null) return f;
-    est = +est;
-    if (!(k > 0) || f < est * 0.5) return est;
-    return Math.min(f, Math.round(est * 1.2));
+    return window.meterFare ? meterFare(k) : 0;
   }
   function kmTo(a, b) {
     var R = 6371, r = Math.PI / 180, x = Math.sin((b[0] - a[0]) * r / 2), y = Math.sin((b[1] - a[1]) * r / 2);
@@ -424,7 +421,8 @@ window.rideHome = async function (sb, driver) {
     }
     var started = t.status === 'started';
     curStarted = started; // (5) فلاتر GPS بس أثناء الرحلة الشغّالة
-    waitTrip(started ? t.trip_id : null, t.price == null, t.meter_km);
+    // t.fare_snapshot من current_ride (بعد تطبيق ملف الأجرة الكبير — قبلها = null، فـfallback آمن لـLIVE)
+    waitTrip(started ? t.trip_id : null, t.price == null, t.meter_km, t.fare_snapshot);
     // كل معلومة بسطر لحالها (بدل سطر واحد مفصول بـ |)
     var info = add(p, 'div', '', 'rcard');
     add(info, 'div', started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')).style.fontWeight = '800';
@@ -448,9 +446,12 @@ window.rideHome = async function (sb, driver) {
       var st0 = t.started_at ? new Date(t.started_at).getTime() : Date.now();
       var paint = function () {
         var k = meterKm(t.trip_id) || +t.meter_km || 0, f = liveFare(est, k);
-        big.textContent = f;
-        if (est != null) { bar.style.width = Math.min(100, f / (est * 1.2) * 100) + '%'; lim.textContent = 'السعر المتوقع ' + est + ' · الحد الأعلى ' + Math.round(est * 1.2); }
-        else { bar.parentNode.style.display = 'none'; lim.textContent = 'رحلة بالعداد: ' + k.toFixed(1) + ' كم'; }
+        // k = 0 (لسه ما وصل GPS): خلي العداد يبيّن حالته
+        big.textContent = (k > 0) ? f : 'بانتظار GPS';
+        // est يُعرَض كمرجع فقط — بلا سقف 1.2، القاعدة الجديدة: الكم × السعر
+        if (est != null) { lim.textContent = 'السعر اللي شافه الزبون: ' + est + ' · الكم: ' + k.toFixed(1) + ' كم'; }
+        else { lim.textContent = 'رحلة بالعداد: ' + k.toFixed(1) + ' كم'; }
+        bar.parentNode.style.display = 'none';
         var rk = q('rkm'), rm = q('rmin');
         if (rm) rm.textContent = clock((Date.now() - st0) / 1000);
         if (rk) rk.textContent = k.toFixed(1) + ' كم';
@@ -852,8 +853,11 @@ window.rideHome = async function (sb, driver) {
       }, function () {});
     } catch (e) {}
   }, 20000);
-  var F = { opening_fee: 140, min_fare: 200, free_km: 2, per_km: 140 };
-  function fare(k) { return Math.round(Math.max(F.min_fare, F.opening_fee + Math.max(0, k - F.free_km) * F.per_km)); }
+  // أسعار العداد: LIVE من fare_settings الحي، SNAP من snapshot الطلب (يحل محل LIVE لما يكون موجود)
+  var LIVE = { opening_fee: 140, min_fare: 200, free_km: 2, per_km: 140 };
+  var SNAP = null; // { opening_fee, min_fare, free_km, per_km } — قفل طلب نشط، غير هيك null
+  function F_val(k) { return (SNAP && SNAP[k] != null) ? SNAP[k] : LIVE[k]; }
+  function fare(k) { return Math.round(Math.max(F_val('min_fare'), F_val('opening_fee') + Math.max(0, k - F_val('free_km')) * F_val('per_km'))); }
   window.meterFare = function (k) { return fare(+k || 0); };
   window.meterKm = function (i) { return i === id ? Math.round(km * 1000) / 1000 : load(i, 'km_'); };
   function track(p) {
@@ -869,9 +873,10 @@ window.rideHome = async function (sb, driver) {
     if (d / dt < 55) { km += d / 1000; save(); if (started) addPt(c.latitude, c.longitude); }
     kmPt = { la: c.latitude, lo: c.longitude, t: p.timestamp };
   }
-  var rate = 20, reported = 0, reportedAt = 0;
-  setTimeout(function () { if (window._sb) _sb.from('fare_settings').select('*').limit(1).maybeSingle().then(function (r) { if (r.data) { if (r.data.wait_per_minute != null) rate = r.data.wait_per_minute; ['opening_fee', 'min_fare', 'free_km', 'per_km'].forEach(function (k) { if (r.data[k] != null) F[k] = +r.data[k]; }); } }); }, 2000);
-  function fee(s) { return Math.floor(s / 60) * rate; }
+  var liveRate = 20, snapRate = null, reported = 0, reportedAt = 0;
+  function rate_val() { return snapRate != null ? snapRate : liveRate; }
+  setTimeout(function () { if (window._sb) _sb.from('fare_settings').select('*').limit(1).maybeSingle().then(function (r) { if (r.data) { if (r.data.wait_per_minute != null) liveRate = r.data.wait_per_minute; ['opening_fee', 'min_fare', 'free_km', 'per_km'].forEach(function (k) { if (r.data[k] != null) LIVE[k] = +r.data[k]; }); } }); }, 2000);
+  function fee(s) { return Math.floor(s / 60) * rate_val(); }
   // بنبعت عداد الانتظار للسيرفر مشان الزبون يشوفه
   function report() {
     var s = Math.floor(total);
@@ -883,7 +888,19 @@ window.rideHome = async function (sb, driver) {
   function awake() { if (id && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); }
   window.waitSecs = function (i) { return Math.floor(i === id ? total : load(i)); };
   var started = false;
-  window.waitTrip = function (i, m, serverKm) {
+  window.waitTrip = function (i, m, serverKm, snap) {
+    // قفل/فتح أسعار snapshot — قبل i === id لأن الرحلة قد تُستدعى مرتين بـsnap بعد null أول مرة.
+    //   رحلة جديدة فيها snap → SNAP يُقفَل. رحلة جديدة بلا snap أو انتهت → SNAP يُصفَّر.
+    SNAP = null; snapRate = null;
+    if (i && snap && typeof snap === 'object') {
+      SNAP = {
+        opening_fee: snap.opening_fee != null ? +snap.opening_fee : null,
+        min_fare:    snap.min_fare    != null ? +snap.min_fare    : null,
+        free_km:     snap.free_km     != null ? +snap.free_km     : null,
+        per_km:      snap.per_km      != null ? +snap.per_km      : null
+      };
+      if (snap.wait_per_minute != null) snapRate = +snap.wait_per_minute;
+    }
     if (i === id) return;
     started = !!i; path = i ? loadPath(i) : [];
     id = i; anchor = null; still = 0; total = i ? load(i) : 0;
