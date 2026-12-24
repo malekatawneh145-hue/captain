@@ -80,6 +80,28 @@ jobs:
           sed -i "s|<string name=\"app_name\">.*</string>|<string name=\"app_name\">$NAME</string>|" android/app/src/main/res/values/strings.xml || true
           sed -i "s|<string name=\"title_activity_main\">.*</string>|<string name=\"title_activity_main\">$NAME</string>|" android/app/src/main/res/values/strings.xml || true
 
+      - name: Release signing
+        working-directory: mobile-${{ matrix.app }}
+        run: |
+          cat >> android/app/build.gradle <<'EOF'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("HOME") + "/.android/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          EOF
+
       - name: Build
         working-directory: mobile-${{ matrix.app }}/android
         run: |
@@ -88,9 +110,7 @@ jobs:
 
       - name: Rename
         run: |
-          APK=$(find mobile-${{ matrix.app }}/android/app/build/outputs/apk -name '*.apk' | head -1)
-          if [ -z "$APK" ]; then echo "::error::no APK found"; exit 1; fi
-          mv "$APK" yalla-${{ matrix.app }}.apk
+          mv mobile-${{ matrix.app }}/android/app/build/outputs/apk/release/app-release.apk yalla-${{ matrix.app }}.apk
 
       - name: Check signature
         run: |
