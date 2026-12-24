@@ -275,7 +275,15 @@ window.normSyPhone = function (v) {
   }
 
   // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
-  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=43'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function startRide(d) {
+    // حمّل ylCapInvoice.js بالتوازي مع ride.js — ride.js يتحقق if (window.ylCapInvoice) عند عرض الفاتورة
+    var inv = document.createElement('script'); inv.src = 'ylCapInvoice.js?v=2';
+    inv.onerror = function () {}; // لو فشل التحميل، ride.js يستعمل البطاقة القديمة (fallback)
+    document.body.appendChild(inv);
+    var s = document.createElement('script'); s.src = 'ride.js?v=64';
+    s.onload = function () { rideHome(sb, d); };
+    document.body.appendChild(s);
+  }
   function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
   async function offlineStart() {
     var sess = (await sb.auth.getSession()).data.session;

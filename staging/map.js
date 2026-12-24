@@ -46,6 +46,8 @@ window.capMap = function (box, load) {
     }
     m.on('rotate', function (e) { rot.forEach(function (f) { f(!!e.originalEvent); }); });
     m.on('dragstart', function () { rot.forEach(function (f) { f(true); }); });
+    // قرصة بإصبعين: originalEvent موجود = المستخدم عمل التكبير، نفس معاملة السحب
+    m.on('zoomstart', function (e) { if (e && e.originalEvent) rot.forEach(function (f) { f(true); }); });
     api.canRotate = true;
     use({
       at: function (ll, z) { m.jumpTo({ center: P(ll), zoom: z - 1 }); },
@@ -65,7 +67,7 @@ window.capMap = function (box, load) {
         }) }, 'fill', { 'fill-color': '#12A150', 'fill-opacity': ['get', 'o'] });
       },
       resize: function () { m.resize(); }, bearing: function () { return m.getBearing(); },
-      ease: function (o) { var q = { duration: 300 }; if (o.bearing != null) q.bearing = o.bearing; if (o.center) q.center = P(o.center); m.easeTo(q); }
+      ease: function (o) { var q = { duration: 300 }; if (o.bearing != null) q.bearing = o.bearing; if (o.center) q.center = P(o.center); if (o.zoom != null) q.zoom = o.zoom - 1; m.easeTo(q); }
     });
     // خريطة الشوارع ما إجت (سيرفرها واقف): منرجع للعادية بدل شاشة فاضية
     setTimeout(function () { if (!ready && navigator.onLine) { drop(); m.remove(); flat().catch(function () {}); } }, 20000);
@@ -75,13 +77,25 @@ window.capMap = function (box, load) {
     var m = L.map(box, { zoomControl: false, attributionControl: false }).setView([34.8, 38.9], 6);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(m);
     function l(x) { x.addTo(m); return { off: function () { m.removeLayer(x); } }; }
+    // دعم ease + كشف السحب للـLeaflet (موبايل قديم بلا WebGL)
+    m.on('dragstart', function () { rot.forEach(function (f) { f(true); }); });
+    m.on('zoomstart', function (e) { if (e && e.sourceTarget === m && m._hasUserGesture) rot.forEach(function (f) { f(true); }); });
+    m._hasUserGesture = false;
+    m.getContainer().addEventListener('touchstart', function () { m._hasUserGesture = true; setTimeout(function () { m._hasUserGesture = false; }, 1000); });
     use({
       at: function (ll, z) { m.setView(ll, z); },
       fit: function (pts) { m.fitBounds(pts, { paddingTopLeft: [34, 64], paddingBottomRight: [34, 44], maxZoom: 17 }); },
       mark: function (x) { var k = L.marker(x.ll, { keyboard: false, icon: L.divIcon({ className: '', html: x.el, iconSize: [x.w, x.h], iconAnchor: [x.ax, x.ay] }) }), o = l(k); o.move = function (ll) { k.setLatLng(ll); }; return o; },
       line: function (x) { return l(L.polyline(x.pts, { color: '#12A150', weight: 5 })); },
       circles: function (x) { return l(L.layerGroup(x.list.map(function (c) { return L.circle([c[0], c[1]], { radius: c[2], stroke: false, fillColor: '#12A150', fillOpacity: c[3], interactive: false }); }))); },
-      resize: function () { m.invalidateSize(); }
+      resize: function () { m.invalidateSize(); },
+      bearing: function () { return 0; },
+      ease: function (o) {
+        // Leaflet: panTo + setZoom. duration مش مدعومة بكل الإصدارات القديمة فنستعمل flyTo لو متوفرة
+        if (o.zoom != null && o.center && m.flyTo) m.flyTo(o.center, o.zoom, { duration: 0.3 });
+        else if (o.center && o.zoom != null) m.setView(o.center, o.zoom);
+        else if (o.center) m.panTo(o.center);
+      }
     });
   }
   (async function () {
