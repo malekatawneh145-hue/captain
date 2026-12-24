@@ -18,6 +18,7 @@ jobs:
     env:
       APK_CERT: 4856259282559d7aae9977b8b23977eaa89bbcceae111158f0c184f380982ae8
     strategy:
+      fail-fast: false
       matrix:
         app: [captain, admin, topup]
     steps:
@@ -87,7 +88,9 @@ jobs:
 
       - name: Rename
         run: |
-          mv mobile-${{ matrix.app }}/android/app/build/outputs/apk/release/app-release.apk yalla-${{ matrix.app }}.apk
+          APK=$(find mobile-${{ matrix.app }}/android/app/build/outputs/apk -name '*.apk' | head -1)
+          if [ -z "$APK" ]; then echo "::error::no APK found"; exit 1; fi
+          mv "$APK" yalla-${{ matrix.app }}.apk
 
       - name: Check signature
         run: |
