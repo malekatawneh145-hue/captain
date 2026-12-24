@@ -82,10 +82,10 @@
     // فحص إنه owner
     var r = await sb.rpc('admin_role');
     if (r.error || r.data !== 'owner') return msgScreen('هذا التطبيق لصاحب التطبيق فقط. حسابك ما مسموح له.', true);
-    // فحص 2FA مفعّل — إذا لا، منبّه شديد (ممنوع من الشغل الحقيقي بدون 2FA)
+    // فحص 2FA: مطلوب بس إذا مفعّل على الحساب
     var mfa = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (mfa.data && mfa.data.currentLevel !== 'aal2') {
-      return msgScreen('⚠️ 2FA غير مفعّل على حسابك. فعّله من لوحة الإدارة أول (الأسعار والإعدادات → التحقق بخطوتين) قبل استخدام تطبيق الشحن. الوضع الحالي خطر — أي حساب ومرّة سر لحالهم بيسرقوا الرصيد.', true);
+    if (mfa.data && mfa.data.nextLevel === 'aal2' && mfa.data.currentLevel !== 'aal2') {
+      return mfaChallenge();
     }
     home();
   }

@@ -517,7 +517,7 @@ var PAGES = {
     function goToMfaTab() { try { tab = 'mfa'; } catch (e) {} document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x.textContent === 'الأمان'); }); show(); }
     function errText(msg) {
       msg = String(msg || '');
-      if (/owner_only/.test(msg)) return 'تعديل المحافظ بس لصاحب التطبيق، ولازم تكون داخل برمز التحقق (2FA)';
+      if (/owner_only/.test(msg)) return 'تعديل المحافظ بس لصاحب التطبيق';
       if (/bad_amount/.test(msg)) return 'المبلغ غلط أو فوق الحد';
       if (/captain_not_found|captain_required/.test(msg)) return 'الكابتن غير موجود';
       if (/operation_mismatch/.test(msg)) return 'العملية المعلّقة بياناتها اتغيّرت على السيرفر. ما نقدر نحسمها لحالنا — لازم تراجع سجل العمليات';
@@ -557,9 +557,7 @@ var PAGES = {
           return;
         }
         if (mfa.status === 'no_factor') {
-          retryBtn.disabled = false; retryBtn.textContent = 'تأكد منها هلأ';
-          await ylMsg('لازم تفعّل رمز التحقق أول قبل الشحن');
-          goToMfaTab(); return;
+          // ما في رمز مفعّل → يمرّ بدون — السيرفر بيتحقق
         }
         if (mfa.status === 'error') {
           retryBtn.disabled = false; retryBtn.textContent = 'تأكد منها هلأ';
@@ -634,8 +632,7 @@ var PAGES = {
           if (mfa.status === 'cancelled') return;
           if (mfa.status === 'wrong_code') return ylMsg('الرمز غلط أو انتهى، جرّب الرمز الجديد');
           if (mfa.status === 'no_factor') {
-            await ylMsg('لازم تفعّل رمز التحقق أول قبل الشحن');
-            goToMfaTab(); return;
+            // ما في رمز مفعّل → يمرّ بدون — السيرفر بيتحقق
           }
           if (mfa.status === 'error') return ylMsg(mfa.msg);
           // ❗ charge_captain/reverse_charge: p_captain_id = drivers.id (مش auth_id).
