@@ -275,7 +275,7 @@ window.normSyPhone = function (v) {
   }
 
   // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
-  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=43'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
+  function startRide(d) { var s = document.createElement('script'); s.src = 'ride.js?v=44'; s.onload = function () { rideHome(sb, d); }; document.body.appendChild(s); }
   function cachedDriver(uid) { try { var d = JSON.parse(localStorage.getItem('cap_driver')); return d && d.auth_id === uid && d.approval === 'approved' ? d : null; } catch (e) { return null; } }
   async function offlineStart() {
     var sess = (await sb.auth.getSession()).data.session;
@@ -292,8 +292,11 @@ window.normSyPhone = function (v) {
     if (!ok && await offlineStart()) return;
     if (!ok) {
       var isRole = /^role=/.test(window.lastErr || '');
-      msgScreen('هالحساب مش حساب كابتن', isRole ? 'إنت داخل بحساب زبون. فيك تسجّل ككابتن بنفس الحساب، أو تطلع وتدخل بحساب الكابتن.'
-        : 'ما قدرنا نجهّز حسابك ككابتن، جرّب كمان مرة أو تواصل مع خدمة العملاء.', '#fff');
+      var isPhoneDup = /drivers_phone_key/i.test(window.lastErr || '');
+      msgScreen(isPhoneDup ? 'رقم الموبايل مستعمل' : 'هالحساب مش حساب كابتن',
+        isPhoneDup ? 'رقم الموبايل مسجّل بحساب كابتن ثاني. إذا الرقم إلك، تواصل مع خدمة العملاء.'
+          : isRole ? 'إنت داخل بحساب زبون. فيك تسجّل ككابتن بنفس الحساب، أو تطلع وتدخل بحساب الكابتن.'
+          : 'ما قدرنا نجهّز حسابك ككابتن، جرّب كمان مرة أو تواصل مع خدمة العملاء.', '#fff');
       if (isRole) {
         var bc = document.createElement('button'); bc.className = 'p'; bc.textContent = 'سجّل ككابتن بهالحساب';
         bc.onclick = function () { becomeCaptain(u); };

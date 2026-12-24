@@ -280,7 +280,7 @@ window.normSyPhone = function (v) {
     var inv = document.createElement('script'); inv.src = 'ylCapInvoice.js?v=2';
     inv.onerror = function () {}; // لو فشل التحميل، ride.js يستعمل البطاقة القديمة (fallback)
     document.body.appendChild(inv);
-    var s = document.createElement('script'); s.src = 'ride.js?v=63';
+    var s = document.createElement('script'); s.src = 'ride.js?v=64';
     s.onload = function () { rideHome(sb, d); };
     document.body.appendChild(s);
   }

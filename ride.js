@@ -92,10 +92,20 @@ window.rideHome = async function (sb, driver) {
         var a = qq[0];
         var r = await withTimeout(sb.rpc('set_trip_status', { p_trip: a.trip, p_status: a.status, p_wait_seconds: 0, p_km: a.km, p_at: a.at }), 15000);
         if (r.error && isNet(r.error)) { net(false); return false; }
-        qq.shift(); lsSet('cap_q', qq.length ? qq : null);
+        // كبسة انضافت للطابور ونحن ناطرين السيرفر؟ منشيل بس اللي خلصت، مش نسخة قديمة من الطابور كله
+        qq = queue();
+        for (var qi = 0; qi < qq.length; qi++) { if (qq[qi].trip === a.trip && qq[qi].status === a.status && qq[qi].at === a.at) { qq.splice(qi, 1); break; } }
+        lsSet('cap_q', qq.length ? qq : null);
         if (r.error) {
           if (window.logErr) logErr('queued set_trip_status ' + a.status + ': ' + r.error.message);
-          if (/trip_not_found/.test(r.error.message)) { qq = []; lsSet('cap_q', null); lsSet('cap_ride', null); showBill('الرحلة كانت انلغت أو انتهت قبل ما يرجع النت'); }
+          // السيرفر صار يرد بنجاح على إعادة إرسال حالة منطبقة أصلاً، فtrip_not_found هون = الرحلة فعلاً انلغت.
+          // منشيل كبسات هالرحلة بس — مش الطابور كله (ممكن يكون فيه رحلة ثانية)
+          if (/trip_not_found/.test(r.error.message)) {
+            qq = queue().filter(function (x) { return x.trip !== a.trip; });
+            lsSet('cap_q', qq.length ? qq : null);
+            var cr0 = lsGet('cap_ride'); if (!cr0 || cr0.trip_id === a.trip) lsSet('cap_ride', null);
+            showBill('الرحلة كانت انلغت قبل ما يرجع النت');
+          }
           continue;
         }
         ping('ride');
@@ -632,6 +642,7 @@ window.rideHome = async function (sb, driver) {
   }
   // رصيده وصل لحد التوقيف: ما بيوصله طلبات لحد ما يشحن
   var wal = null, walAt = 0;
+  var sentOffers = {}; // الطلبات اللي سجّلنا عرضها (mark_offers_shown)
   function walletLow(w) {
     waitTrip(null); clearRoute();
     var p = q('rpanel'); p.innerHTML = '';
@@ -684,8 +695,11 @@ window.rideHome = async function (sb, driver) {
           if (!ws.error && ws.data) wal = ws.data.ok ? null : ws.data;
         }
         if (wal) { data = wal; render = walletLow; }
-        // تسجيل العرض (للإحصائيات) بدون انتظار
-        if (data.length) try { sb.rpc('mark_offers_shown', { p_order_ids: data.map(function (x) { return x.id; }) }); } catch (e) {}
+        // تسجيل العرض (للإحصائيات): sb.rpc ما ببعت إلا مع then، ومنبعت كل طلب مرة وحدة
+        if (data.length) try {
+          var offIds = data.map(function (x) { return x.id; }).filter(function (oid) { return oid && !sentOffers[oid]; });
+          if (offIds.length) sb.rpc('mark_offers_shown', { p_order_ids: offIds }).then(function (rr) { if (!rr.error) offIds.forEach(function (oid) { sentOffers[oid] = 1; }); }, function () {});
+        } catch (e) {}
       }
       // قائمة الطلبات: المسافة لحالها ما بتعيد رسم الكروت (كانت تنرسم تحت الإصبع كل ما يتحرك الكابتن)
       var isList = render === showOrders;
@@ -706,6 +720,12 @@ window.rideHome = async function (sb, driver) {
         return;
       }
       shown = null;
+      // الحساب توقف أو رجع للمراجعة: منرجع لشاشة الحالة الصحيحة بدل خطأ عام للأبد
+      if (/driver_not_approved/.test(String((e && e.message) || '')) && !sessionStorage.getItem('cap_na_reload')) {
+        try { sessionStorage.setItem('cap_na_reload', '1'); localStorage.removeItem('cap_driver'); } catch (e2) {}
+        location.reload();
+        return;
+      }
       q('rpanel').textContent = window.ylErr ? ylErr(e) : 'صار خطأ، جرّب كمان مرة';
     } finally {
       busy = false;
