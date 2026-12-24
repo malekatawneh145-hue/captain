@@ -83,7 +83,20 @@ async function mfaSetup() {
       var r = await sb.auth.mfa.challengeAndVerify({ factorId: e.data.id, code: c.value.trim() });
       if (r.error) { m.textContent = 'الرمز غلط، جرّب الرمز الجديد'; return; }
       var mw = document.getElementById('mfaWarn'); if (mw) mw.remove();
-      alert('تفعّل التحقق بخطوتين ✅'); show();
+      // شاشة تذكير الاسترجاع — ضروري لو ضاع الموبايل
+      body.innerHTML = '';
+      h('h3', '✅ تفعّل التحقق بخطوتين');
+      h('p', 'مهم جداً — احفظ المفتاح السرّي هون بمكان آمن لو ضاع الموبايل:', 'mut').style.fontWeight = '800';
+      var rec = h('div', sec.replace(/(.{4})/g, '$1 ').trim());
+      rec.style.cssText = 'direction:ltr;text-align:center;font:800 20px/1.6 monospace;letter-spacing:1px;background:#fff;color:#111;padding:12px;border-radius:12px;word-break:break-all;user-select:all;margin:8px 0';
+      h('p', '• احفظه بمكان آمن، ولا تبعته لحدا ولا تصوّره بمحادثة.', 'mut');
+      h('p', '• إذا ضاع الموبايل: ادخل نفس المفتاح بتطبيق مصادقة جديد ترجع تصير بالوضع نفسه.', 'mut');
+      h('p', '• ⚠️ لو ضاع الموبايل وما عندك المفتاح، الشحن ينقفل ولازم تمسح الـ MFA من Supabase Dashboard.', 'mut').style.color = '#ff8a8a';
+      var ack = h('label'); var ok = h('input', null, null, ack); ok.type = 'checkbox'; h('span', ' أكّدت إني حفظت المفتاح بمكان آمن', null, ack);
+      ack.style.cssText = 'display:block;margin:14px 0;font-weight:800';
+      var done = h('button', 'تمام', 'p'); done.disabled = true;
+      ok.onchange = function () { done.disabled = !ok.checked; };
+      done.onclick = function () { show(); };
     };
   };
 }
@@ -231,7 +244,8 @@ var PAGES = {
     h('button', '⬇️ تنزيل آخر الطلبات (Excel)', 'sm', body).onclick = function () {
       var rows = [['التاريخ', 'الحالة', 'من', 'إلى', 'السعر', 'الزبون', 'الكابتن', 'سبب الإلغاء']];
       (d.recent || []).forEach(function (o) { rows.push([new Date(o.at).toISOString().slice(0, 16).replace('T', ' '), ST[o.status] || o.status, o.pickup_name, o.dest_name, o.price, o.customer, o.driver, o.cancel_reason]); });
-      var csv = '\ufeff' + rows.map(function (r) { return r.map(function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
+      // ' قبل = + - @ وإلا Excel بينفّذ النص كمعادلة (اسم زبون أو سبب إلغاء ممكن يكونوا معادلة)
+      var csv = '\ufeff' + rows.map(function (r) { return r.map(function (v) { v = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'orders-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
     };
     h('a', '📞 طلب لزبون بالتلفون', 'sm', body).href = '../yalatawseela/';
@@ -470,6 +484,125 @@ var PAGES = {
     h('p', 'الكابتن بيدفعلك وإنت بتشحنله هون، والعمولة بتنخصم من رصيده لحالها آخر كل رحلة.' + (stop == null ? '' : ' لما رصيده يصير ' + money(stop) + ' أو أقل ما بيوصله طلبات.'), 'mut');
     var tot = r.data.reduce(function (a, x) { return a + (+x.balance < 0 ? -x.balance : 0); }, 0);
     h('p', 'المجموع اللي على الكباتن: ' + money(tot));
+
+    // حماية ازدواج: عملية معلّقة واحدة لكل اللوحة بـlocalStorage (تبقى بعد تسكير الصفحة)
+    var PEND_KEY = 'yl_admin_pending_charge';
+    function pendGet() { try { return JSON.parse(localStorage.getItem(PEND_KEY) || 'null'); } catch (e) { return null; } }
+    function pendSet(p) { try { localStorage.setItem(PEND_KEY, JSON.stringify(p)); } catch (e) {} }
+    function pendClear() { try { localStorage.removeItem(PEND_KEY); } catch (e) {} }
+    // أخطاء "محسومة" من السيرفر (العملية ما حصلت) — نمسح pending
+    // owner_only لا تنظّف pending: ممكن العملية انحسبت أول مرة والجلسة خلصت بعدها. الحل: نطلب رمز التحقق ونعيد.
+    var RESOLVED_ERRS = /bad_amount|captain_not_found|captain_required|operation_id_required|reason_required/;
+    // فحص رمز التحقق قبل العملية — ثلاث حالات حسب قرار المدير
+    async function mfaGateForCharge() {
+      try {
+        var l = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (l.error || !l.data) return { status: 'error', msg: 'فشل فحص رمز التحقق — جرّب ثانية' };
+        if (l.data.currentLevel === 'aal2') return { status: 'ok' };
+        if (l.data.nextLevel === 'aal2' && l.data.currentLevel === 'aal1') {
+          // الحساب مفعّل رمز التحقق، بس الجلسة لسا aal1 → اطلب الرمز بنفس الشاشة
+          var code = await ylPrompt('اكتب رمز التحقق (6 أرقام) من تطبيق المصادقة:', '');
+          if (code == null || !String(code).trim()) return { status: 'cancelled' };
+          var f = await sb.auth.mfa.listFactors();
+          var totp = f.data && f.data.totp && f.data.totp[0];
+          if (!totp) return { status: 'error', msg: 'ما لقينا تطبيق مربوط' };
+          var cv = await sb.auth.mfa.challengeAndVerify({ factorId: totp.id, code: String(code).trim() });
+          if (cv.error) return { status: 'wrong_code' };
+          return { status: 'ok' };
+        }
+        // nextLevel !== 'aal2' → ما في رمز مفعّل على الحساب
+        return { status: 'no_factor' };
+      } catch (e) { return { status: 'error', msg: 'فشل فحص رمز التحقق — ' + (e && e.message || '') }; }
+    }
+    function goToMfaTab() { try { tab = 'mfa'; } catch (e) {} document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x.textContent === 'الأمان'); }); show(); }
+    function errText(msg) {
+      msg = String(msg || '');
+      if (/owner_only/.test(msg)) return 'تعديل المحافظ بس لصاحب التطبيق، ولازم تكون داخل برمز التحقق (2FA)';
+      if (/bad_amount/.test(msg)) return 'المبلغ غلط أو فوق الحد';
+      if (/captain_not_found|captain_required/.test(msg)) return 'الكابتن غير موجود';
+      if (/operation_mismatch/.test(msg)) return 'العملية المعلّقة بياناتها اتغيّرت على السيرفر. ما نقدر نحسمها لحالنا — لازم تراجع سجل العمليات';
+      if (/reason_required/.test(msg)) return 'للخصم لازم سبب من 3 أحرف فأكثر';
+      // أي خطأ آخر (شبكة، 502، timeout، غير معروف) → نوجّه للـbanner
+      return 'ما وصلنا رد. لا تعيد الشحن، اكبس "تأكد منها هلأ"، وما رح تنحسب مرتين.';
+    }
+
+    var pend = pendGet();
+    // banner لو في pending — الطريق الوحيد للحسم
+    if (pend) {
+      var bn = h('div', null, 'card');
+      bn.style.border = '2px solid #B54708'; bn.style.background = '#2a1808';
+      h('b', '⚠️ في عملية ما وصلنا ردها', null, bn);
+      // الاسم من السيرفر مش من التخزين: محتوى localStorage ممكن ينكتب من أي سكربت بنفس الأصل
+      var pendLine = h('div', (pend.kind === 'reverse' ? 'خصم ' : 'شحن ') + money(Math.abs(pend.amount)) + ' لـ …' + (pend.note ? '\nالسبب: ' + pend.note : ''), null, bn);
+      (function () {
+        var srv = (r.data || []).filter(function (w) { return w.captain_id === pend.auth_id; })[0];
+        pendLine.textContent = (pend.kind === 'reverse' ? 'خصم ' : 'شحن ') + money(Math.abs(pend.amount))
+          + ' لـ ' + ((srv && srv.name) || 'كابتن غير معروف (' + String(pend.auth_id || '').slice(0, 8) + ')')
+          + (pend.note ? '\nالسبب: ' + pend.note : '');
+      })();
+      if (pend.lastError === 'mismatch') {
+        h('div', 'السيرفر رفضها بـoperation_mismatch — بيانات العملية المعلّقة بتختلف عن المخزّنة. راجع سجل العمليات، وإذا متأكد إنها اتسجّلت صح، اكبس "راجعت السجل، امسحها".', 'mut', bn);
+      } else {
+        h('div', 'ما تقدر تعمل عملية جديدة قبل ما تنحسم. اكبس "تأكد منها هلأ" لإعادة المحاولة بنفس الرقم.', 'mut', bn);
+      }
+      var brow = h('div', null, 'row', bn); brow.style.gap = '8px';
+      var retryBtn = h('button', 'تأكد منها هلأ', 'sm ok', brow);
+      retryBtn.onclick = async function () {
+        retryBtn.disabled = true; retryBtn.textContent = '…';
+        // فحص رمز التحقق قبل RPC (لو الجلسة انتهت 2FA)
+        var mfa = await mfaGateForCharge();
+        if (mfa.status === 'cancelled' || mfa.status === 'wrong_code') {
+          retryBtn.disabled = false; retryBtn.textContent = 'تأكد منها هلأ';
+          if (mfa.status === 'wrong_code') await ylMsg('الرمز غلط أو انتهى، جرّب الرمز الجديد');
+          return;
+        }
+        if (mfa.status === 'no_factor') {
+          retryBtn.disabled = false; retryBtn.textContent = 'تأكد منها هلأ';
+          await ylMsg('لازم تفعّل رمز التحقق أول قبل الشحن');
+          goToMfaTab(); return;
+        }
+        if (mfa.status === 'error') {
+          retryBtn.disabled = false; retryBtn.textContent = 'تأكد منها هلأ';
+          await ylMsg(mfa.msg); return;
+        }
+        var rpc = pend.kind === 'reverse' ? 'reverse_charge' : 'charge_captain';
+        var u = await sb.rpc(rpc, { p_operation_id: pend.opId, p_captain_id: pend.driver_id, p_amount: Math.abs(pend.amount), p_note: pend.note });
+        if (u.error) {
+          if (/operation_mismatch/.test(u.error.message)) {
+            pendSet(Object.assign({}, pend, { lastError: 'mismatch' }));
+            await ylMsg(errText(u.error.message));
+            show();
+          } else if (/owner_only/.test(u.error.message)) {
+            // owner_only: ممكن انحسبت أول مرة والجلسة انتهت — pending يبقى، الزر يرجع ليعيد
+            retryBtn.disabled = false; retryBtn.textContent = 'تأكد منها هلأ';
+            await ylMsg(errText(u.error.message));
+          } else if (RESOLVED_ERRS.test(u.error.message)) {
+            pendClear();
+            await ylMsg(errText(u.error.message));
+            show();
+          } else {
+            // شبكة/غير معروف: pending يبقى، الزر يرجع يشتغل ليعيد
+            retryBtn.disabled = false; retryBtn.textContent = 'تأكد منها هلأ';
+            await ylMsg(errText(u.error.message));
+          }
+        } else {
+          var d = u.data || {};
+          await ylMsg(d.duplicate ? 'كانت واصلة من أول مرة، وما انحسبت مرة ثانية.\nالرصيد الآن: ' + money(d.balance)
+                                  : 'تمّت.\nالرصيد الآن: ' + money(d.balance));
+          pendClear(); show();
+        }
+      };
+      if (pend.lastError === 'mismatch') {
+        var overrideBtn = h('button', 'راجعت السجل، امسحها', 'sm bad', brow);
+        overrideBtn.onclick = async function () {
+          var typed = await ylPrompt('اكتب كلمة "راجعت" بالضبط للتأكيد:', '');
+          if (typed == null) return;
+          if (String(typed).trim() !== 'راجعت') { await ylMsg('ما اتأكد. لازم تكتب "راجعت" بالضبط.'); return; }
+          pendClear(); show();
+        };
+      }
+    }
+
     r.data.forEach(function (x) {
       var c = h('div', null, 'card'), top = h('div', null, 'row', c);
       h('b', (x.name || 'كابتن') + (x.phone ? ' · ' + x.phone : ''), null, top);
@@ -478,11 +611,66 @@ var PAGES = {
       if (x.last_topup) h('div', 'آخر شحن: ' + when(x.last_topup), 'mut', c);
       var row = h('div', null, 'row', c); row.style.gap = '8px';
       var amt = h('input', null, null, row); amt.type = 'number'; amt.placeholder = 'المبلغ'; amt.style.flex = '1';
-      h('button', 'اشحن', 'sm ok', row).onclick = async function () {
-        var v = Math.round(+amt.value); if (!v) return alert('اكتب المبلغ');
-        if (!(await ylAsk((v > 0 ? 'شحن ' : 'خصم ') + money(Math.abs(v)) + (v > 0 ? ' لـ ' : ' من ') + (x.name || 'الكابتن') + '؟'))) return;
-        var u = await sb.rpc('admin_wallet_add', { p_captain: x.captain_id, p_amount: v, p_note: null });
-        if (u.error) return alert(/owner_only/.test(u.error.message) ? 'تعديل المحافظ بس لصاحب التطبيق' : u.error.message); show();
+      var chargeBtn = h('button', 'اشحن', 'sm ok', row);
+      // لو في عملية معلّقة: عطّل الأزرار، لا عمليات جديدة حتى تنحسم
+      if (pend) { chargeBtn.disabled = true; amt.disabled = true; chargeBtn.title = 'لسا في عملية معلّقة فوق'; return; }
+      chargeBtn.onclick = async function () {
+        var v = Math.round(+amt.value); if (!v) return ylMsg('اكتب المبلغ');
+        if (Math.abs(v) > 50000) return ylMsg('المبلغ لازم ≤ 50,000');
+        if (chargeBtn.disabled) return;
+        chargeBtn.disabled = true; // عطّل قبل نافذة التأكيد
+        try {
+          var kind = v > 0 ? 'topup' : 'reverse';
+          var note = null;
+          if (kind === 'reverse') {
+            // ylPrompt يشتغل بالتطبيق الـAPK (window.prompt قد لا يشتغل)
+            note = await ylPrompt('سبب الخصم (3 أحرف فأكثر):', '');
+            if (note == null || String(note).trim().length < 3) return ylMsg('للخصم لازم سبب من 3 أحرف فأكثر');
+            note = String(note).trim();
+          }
+          if (!(await ylAsk((v > 0 ? 'شحن ' : 'خصم ') + money(Math.abs(v)) + (v > 0 ? ' لـ ' : ' من ') + (x.name || 'الكابتن') + (note ? '\nالسبب: ' + note : '') + '؟'))) return;
+          // فحص رمز التحقق (قبل أي كتابة pending) — 3 حالات حسب قرار المدير
+          var mfa = await mfaGateForCharge();
+          if (mfa.status === 'cancelled') return;
+          if (mfa.status === 'wrong_code') return ylMsg('الرمز غلط أو انتهى، جرّب الرمز الجديد');
+          if (mfa.status === 'no_factor') {
+            await ylMsg('لازم تفعّل رمز التحقق أول قبل الشحن');
+            goToMfaTab(); return;
+          }
+          if (mfa.status === 'error') return ylMsg(mfa.msg);
+          // ❗ charge_captain/reverse_charge: p_captain_id = drivers.id (مش auth_id).
+          var dr = await sb.from('drivers').select('id').eq('auth_id', x.captain_id).maybeSingle();
+          if (dr.error || !dr.data) {
+            // ما نحفظ pending ولا نرسل — الاستعلام فشل
+            return ylMsg('ما قدرنا نحدّد الكابتن (drivers.id) — جرّب ثانية');
+          }
+          var driver_id = dr.data.id;
+          var opId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
+          // فحص صفحة ثانية: إذا في pending من تبويب آخر، لا نعمل عملية جديدة
+          var fresh = pendGet();
+          if (fresh) { await ylMsg('في عملية معلّقة من صفحة ثانية — أعد التحميل'); show(); return; }
+          // احفظ pending بكل البيانات المطلوبة للإعادة المطابقة
+          pendSet({ opId: opId, driver_id: driver_id, auth_id: x.captain_id, amount: v, note: note, name: x.name, kind: kind });
+          // تأكد إن التخزين اشتغل فعلاً — إذا مقفول، لا نرسل
+          var saved = pendGet();
+          if (!saved || saved.opId !== opId) { await ylMsg('ما قدرنا نحفظ العملية. تأكد إن التخزين شغّال وجرّب ثانية.'); return; }
+          chargeBtn.textContent = '…عم يشحن';
+          var rpc = kind === 'reverse' ? 'reverse_charge' : 'charge_captain';
+          var u = await sb.rpc(rpc, { p_operation_id: opId, p_captain_id: driver_id, p_amount: Math.abs(v), p_note: note });
+          if (u.error) {
+            // owner_only: pending يبقى (ممكن انحسبت أول مرة، الجلسة انتهت). banner → "تأكد منها هلأ".
+            if (RESOLVED_ERRS.test(u.error.message)) pendClear();
+            await ylMsg(errText(u.error.message));
+          } else {
+            var d = u.data || {};
+            await ylMsg(d.duplicate ? 'كانت واصلة من أول مرة، وما انحسبت مرة ثانية.\nالرصيد الآن: ' + money(d.balance)
+                                    : 'تمّت.\nالرصيد الآن: ' + money(d.balance));
+            pendClear();
+          }
+        } finally {
+          chargeBtn.disabled = false; chargeBtn.textContent = 'اشحن';
+          show();
+        }
       };
     });
     if (!r.data.length) h('p', 'ما في كباتن', 'mut');

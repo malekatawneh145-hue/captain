@@ -554,6 +554,6 @@
 
 
 // كان يفحص كل عناصر الشاشة كل 0.4 ثانية؛ هلأ بس لما الشاشة تتغير
-(function () { var pend = 0; function scan() { pend = 0; var i, el, all = document.querySelectorAll('body *'); for (i = 0; i < all.length; i++) { el = all[i]; if (window.cmRoot && window.cmRoot.contains(el)) { continue; } var t = el.textContent.trim(); if (el.tagName === 'BUTTON' && t === 'تسجيل الخروج') { el.style.visibility = window.cmOk === true ? 'hidden' : ''; } else if (t.indexOf('أهلاً') > -1 && t.length < 40 && el.querySelector('button') === null && el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE') { el.style.visibility = 'hidden'; } } }
+(function () { var pend = 0; function scan() { pend = 0; var i, el, all = document.querySelectorAll('body *'); for (i = 0; i < all.length; i++) { el = all[i]; if (window.cmRoot && window.cmRoot.contains(el)) { continue; } var t = el.textContent.trim(); if (el.tagName === 'BUTTON' && t === 'تسجيل الخروج') { el.style.visibility = window.cmOk === true ? 'hidden' : ''; } } }
   new MutationObserver(function () { if (!pend) pend = setTimeout(scan, 200); }).observe(document.body, { childList: true, subtree: true }); scan(); })();
 window.cmHide = 1;
