@@ -526,9 +526,12 @@
       }, 50);
     });
     $('.logout').onclick = function () {
+      if (window.capOnTrip) { alert('خلّص الرحلة أول'); return; }
+      if (!confirm('تسجيل خروج؟')) return;
       setOpen(false);
-      var old = Array.prototype.find.call(document.querySelectorAll('button'), function (b) { return !root.contains(b) && b.textContent.indexOf('تسجيل الخروج') > -1; });
-      if (old) old.click(); else sb().auth.signOut().then(function () { location.reload(); });
+      (async function () { try { if (window.ylPushOff) await Promise.race([ylPushOff(), new Promise(function(r){setTimeout(r,3000)})]); } catch(e){} })()
+        .then(function () { return sb().auth.signOut({ scope: 'local' }); })
+        .then(function () { location.reload(); });
     };
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 

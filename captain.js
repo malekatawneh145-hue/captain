@@ -219,7 +219,7 @@ window.normSyPhone = function (v) {
       '<p id="msg" style="text-align:center"></p>' +
       '<button class="p" id="send">إرسال للمراجعة</button>' +
       '<button id="lo">تسجيل الخروج</button>');
-    $('lo').onclick = async function () { if (window.ylPushOff) await ylPushOff(); sb.auth.signOut(); };
+    $('lo').onclick = async function () { if (!confirm('تسجيل خروج؟')) return; try { if (window.ylPushOff) await Promise.race([ylPushOff(), new Promise(function(r){setTimeout(r,3000)})]); } catch(e){} sb.auth.signOut({ scope: 'local' }); };
     $('send').onclick = async function () {
       if (!$('f1').files[0] || !$('f2').files[0] || !$('f3').files[0]) {
         $('msg').textContent = 'لازم ترفع الصور الثلاث';
@@ -271,7 +271,7 @@ window.normSyPhone = function (v) {
     view(title,
       '<p style="text-align:center;line-height:1.8;color:' + color + '">' + text + '</p>' +
       '<button id="lo">تسجيل الخروج</button>');
-    $('lo').onclick = async function () { if (window.ylPushOff) await ylPushOff(); sb.auth.signOut(); };
+    $('lo').onclick = async function () { if (!confirm('تسجيل خروج؟')) return; try { if (window.ylPushOff) await Promise.race([ylPushOff(), new Promise(function(r){setTimeout(r,3000)})]); } catch(e){} sb.auth.signOut({ scope: 'local' }); };
   }
 
   // الكابتن بيضل شغّال لو فتح التطبيق بلا نت (من آخر نسخة محفوظة بالموبايل)
