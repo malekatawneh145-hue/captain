@@ -59,7 +59,7 @@
       + '<button class="p" id="go">تأكيد</button>'
       + '<button class="g" id="lo">إلغاء</button>'
       + '<div class="err" id="msg"></div></div>');
-    document.getElementById('lo').onclick = async function () { await sb.auth.signOut({ scope: 'local' }); login(); };
+    document.getElementById('lo').onclick = async function () { await sb.auth.signOut(); login(); };
     document.getElementById('go').onclick = async function () {
       var code = document.getElementById('c').value.replace(/\D/g, '');
       if (code.length !== 6) return document.getElementById('msg').textContent = 'الرمز 6 أرقام';
@@ -75,7 +75,7 @@
     view('<div class="hd"><h1>🔐 شحن بطاقات</h1></div>'
       + '<div class="card"><p class="' + (red ? 'err' : 'ok') + '" style="margin:10px 0">' + esc(text) + '</p>'
       + '<button class="g" id="lo">تسجيل الخروج</button></div>');
-    document.getElementById('lo').onclick = async function () { if (!confirm('تسجيل خروج؟')) return; await sb.auth.signOut({ scope: 'local' }); login(); };
+    document.getElementById('lo').onclick = async function () { await sb.auth.signOut(); login(); };
   }
 
   async function afterLogin() {
@@ -99,7 +99,7 @@
       + '<button data-t="log" class="' + (state.tab === 'log' ? 'on' : '') + '">السجل</button>'
       + '</div>'
       + '<div id="body"></div>');
-    document.getElementById('lo').onclick = async function () { if (confirm('تسجيل خروج؟')) { await sb.auth.signOut({ scope: 'local' }); login(); } };
+    document.getElementById('lo').onclick = async function () { if (confirm('تسجيل خروج؟')) { await sb.auth.signOut(); login(); } };
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
       b.onclick = function () { state.tab = b.dataset.t; home(); };
     });

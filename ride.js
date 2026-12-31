@@ -383,7 +383,8 @@ window.rideHome = async function (sb, driver) {
     // كل معلومة بسطر لحالها (بدل سطر واحد مفصول بـ |)
     var info = add(p, 'div', '', 'rcard');
     add(info, 'div', started ? 'الوجهة: ' + (t.dest_name || '-') : 'مكان الزبون: ' + (t.pickup_name || '-')).style.fontWeight = '800';
-    // الأجرة والخصم مخفيين عن الكابتن — بيشوفهم بالفاتورة بس
+    if (!started) add(info, 'div', 'الأجرة: ' + (t.price == null ? 'بالعداد' : t.price)); // وقت الرحلة الأجرة بلوحة العداد تحت (ومشان زر الإنهاء يضل بالشاشة)
+    if (t.promo_code) add(info, 'div', 'الزبون معه كود خصم' + (+t.discount ? ': بيدفعلك ' + (t.price - t.discount) + ' والباقي على التطبيق' : ' (بينحسب آخر الرحلة)'), 'rmut');
     if (!started) addExtras(info, t); // وقت الرحلة منخفف الشاشة مشان يبيّن العداد وزر الإنهاء
     if (window.ylChat && t.trip_id) {
       ylChat.watch(t.trip_id);
@@ -391,10 +392,20 @@ window.rideHome = async function (sb, driver) {
       cb.onclick = function () { ylChat.open('رسائل مع ' + (t.name || 'الزبون')); };
       ylChat.badge();
     }
+    // لوحة العداد وقت الرحلة: الأجرة لهلأ والمسافة والوقت والباقي
     if (started) {
+      var mp = add(p, 'div', '', 'rmeter');
+      add(mp, 'div', 'الأجرة لهلأ · بالليرة الجديدة', 'rmut');
+      var big = add(mp, 'div', '', 'rfare');
+      var bar = add(add(mp, 'div', '', 'rbar'), 'i');
+      var lim = add(mp, 'div', '', 'rmut');
+      var est = t.est_price != null ? +t.est_price : (t.price != null ? +t.price : null);
       var st0 = t.started_at ? new Date(t.started_at).getTime() : Date.now();
       var paint = function () {
-        var k = meterKm(t.trip_id) || +t.meter_km || 0;
+        var k = meterKm(t.trip_id) || +t.meter_km || 0, f = liveFare(est, k);
+        big.textContent = f;
+        if (est != null) { bar.style.width = Math.min(100, f / (est * 1.2) * 100) + '%'; lim.textContent = 'السعر المتوقع ' + est + ' · الحد الأعلى ' + Math.round(est * 1.2); }
+        else { bar.parentNode.style.display = 'none'; lim.textContent = 'رحلة بالعداد: ' + k.toFixed(1) + ' كم'; }
         var rk = q('rkm'), rm = q('rmin');
         if (rm) rm.textContent = clock((Date.now() - st0) / 1000);
         if (rk) rk.textContent = k.toFixed(1) + ' كم';
