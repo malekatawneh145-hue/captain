@@ -1,6 +1,6 @@
 // شبكة أولاً، ولو النت مقطوع منرجع آخر نسخة محفوظة من ملفات التطبيق
 // كل تطبيق بيمسح كاشاته هو بس (التطبيقين على نفس الدومين)
-var C='cap-v3';
+var C='cap-v4';
 self.addEventListener('install',function(){self.skipWaiting()});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(x){return x!==C&&x.indexOf(C.replace(/\d+$/,''))===0}).map(function(x){return caches.delete(x)}))}).then(function(){return self.clients.claim()}))});
 // الملفات اللي إلها رقم نسخة (?v=) والمكتبات ما بتتغير: منفتحها من الموبايل فوراً.

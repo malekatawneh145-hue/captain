@@ -525,13 +525,15 @@
         } catch (e) {}
       }, 50);
     });
-    $('.logout').onclick = function () {
-      if (window.capOnTrip) { alert('خلّص الرحلة أول'); return; }
-      if (!confirm('تسجيل خروج؟')) return;
+    $('.logout').onclick = async function () {
+      var r = JSON.parse(localStorage.getItem('cap_ride') || 'null');
+      var q = JSON.parse(localStorage.getItem('cap_q') || '[]') || [];
+      if (window.capOnTrip || r || q.length) { alert('خلّص الرحلة أول'); return; }
+      if (!window.ylAsk || !await ylAsk('بدك تطلع من حسابك؟', 'آه، اطلع', 'لا')) return;
       setOpen(false);
-      (async function () { try { if (window.ylPushOff) await Promise.race([ylPushOff(), new Promise(function(r){setTimeout(r,3000)})]); } catch(e){} })()
-        .then(function () { return sb().auth.signOut({ scope: 'local' }); })
-        .then(function () { location.reload(); });
+      try { if (window.ylPushOff) await Promise.race([ylPushOff(), new Promise(function(r){setTimeout(r,3000)})]); } catch(e){}
+      await sb().auth.signOut({ scope: 'local' });
+      location.reload();
     };
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 

@@ -59,7 +59,7 @@
       + '<button class="p" id="go">تأكيد</button>'
       + '<button class="g" id="lo">إلغاء</button>'
       + '<div class="err" id="msg"></div></div>');
-    document.getElementById('lo').onclick = async function () { if (!confirm('تسجيل خروج؟')) return; await sb.auth.signOut({ scope: 'local' }); login(); };
+    document.getElementById('lo').onclick = async function () { await sb.auth.signOut({ scope: 'local' }); login(); };
     document.getElementById('go').onclick = async function () {
       var code = document.getElementById('c').value.replace(/\D/g, '');
       if (code.length !== 6) return document.getElementById('msg').textContent = 'الرمز 6 أرقام';
